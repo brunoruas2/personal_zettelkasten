@@ -46,14 +46,14 @@ describe('simplifyStroke', () => {
     });
     const out = simplifyStroke(pts, 0.75);
     expect(out.length).toBeGreaterThan(2);
-    // Toda pressão descartada fica a ≤ 0,05 da interpolada entre os vizinhos mantidos.
+    // Toda pressão descartada fica a ≤ 0,02 da interpolada entre os vizinhos mantidos.
     let k = 0;
     for (const p of pts) {
       while (k < out.length - 2 && out[k + 1][0] < p[0]) k++;
       const a = out[k];
       const b = out[k + 1];
       const t = (p[0] - a[0]) / (b[0] - a[0]);
-      expect(Math.abs(a[2] + t * (b[2] - a[2]) - p[2])).toBeLessThanOrEqual(0.05 + 1e-9);
+      expect(Math.abs(a[2] + t * (b[2] - a[2]) - p[2])).toBeLessThanOrEqual(0.02 + 1e-9);
     }
   });
 

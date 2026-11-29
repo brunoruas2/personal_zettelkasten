@@ -1,7 +1,7 @@
 import type { SketchPoint } from '../models/Sketch';
 
 /** Desvio de pressão (0–1) acima do qual um ponto fica, mesmo colinear. */
-export const DEFAULT_PRESSURE_TOLERANCE = 0.05;
+export const DEFAULT_PRESSURE_TOLERANCE = 0.02;
 
 /**
  * Reduz os pontos de um traço por Ramer–Douglas–Peucker em x/y. Um ponto também

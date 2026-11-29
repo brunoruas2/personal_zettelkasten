@@ -57,9 +57,9 @@ const MIN_POINT_DISTANCE_PX = 0.4
  * cresce com o número de pontos; com pressão real a espessura não depende do espaçamento.
  * Mouse/toque ficam em 0,4: a pressão simulada do perfect-freehand afina com pontos espaçados.
  */
-const MIN_POINT_DISTANCE_PEN_PX = 1.5
+const MIN_POINT_DISTANCE_PEN_PX = 0.7
 /** Erro máximo (px de tela, no zoom do traço) da simplificação do traço de caneta ao confirmar. */
-const SIMPLIFY_TOLERANCE_PX = 0.75
+const SIMPLIFY_TOLERANCE_PX = 0.25
 /** Margem do "Ajustar", em px de tela. */
 const FIT_PADDING_PX = 32
 /** O arraste de uma seleção só começa depois deste deslocamento (px de tela). */
