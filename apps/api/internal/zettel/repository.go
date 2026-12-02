@@ -195,6 +195,16 @@ func (r *Repository) GetAllLinks(userID string) ([]models.Link, error) {
 	return links, rows.Err()
 }
 
+// ExportStamp devolve a contagem de zettels do usuário (inclusive apagados) e o
+// maior updated_at: carimbo barato da versão da base, base do ETag do export
+// do relógio. O soft-delete também atualiza updated_at.
+func (r *Repository) ExportStamp(userID string) (count, maxUpdatedAt int64, err error) {
+	err = r.db.QueryRow(`
+		SELECT COUNT(*), COALESCE(MAX(updated_at), 0) FROM zettels WHERE user_id = ?
+	`, userID).Scan(&count, &maxUpdatedAt)
+	return count, maxUpdatedAt, err
+}
+
 func (r *Repository) FindByTitle(userID, title string) (*models.Zettel, error) {
 	row := r.db.QueryRow(`
 		SELECT id, user_id, title, body, tags, created_at, updated_at, deleted_at

@@ -77,6 +77,7 @@ func newEnv(t *testing.T, quota int64) *env {
 
 	r := chi.NewRouter()
 	r.Get("/api/backup/export", pHandler.BackupExport)
+	r.Get("/api/watch/export", pHandler.WatchExport)
 	r.Group(func(r chi.Router) {
 		r.Use(auth.RequireAuthOrKey(jwtSecret, authRepo))
 		r.Mount("/api/zettels", zHandler.Routes())

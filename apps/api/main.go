@@ -101,6 +101,8 @@ func main() {
 
 	// Public backup export (authenticated via backup key, not JWT)
 	r.With(timeout).Get("/api/backup/export", portabilityHandler.BackupExport)
+	// Export do relógio: chave de backup em Authorization: Bearer, pacote ZKW.
+	r.With(timeout).Get("/api/watch/export", portabilityHandler.WatchExport)
 
 	// Tempo real (SSE): só JWT, sem timeout.
 	r.Group(func(r chi.Router) {
