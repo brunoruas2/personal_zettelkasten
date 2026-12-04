@@ -2,6 +2,7 @@
 
 import { EraserButton } from './EraserButton';
 import { PdfButton } from './PdfButton';
+import { TwoColumnsButton } from './TwoColumnsButton';
 import { useEffect, useMemo, useRef } from 'react';
 import { useLevelsStore } from '../../store/useLevelsStore';
 import { useZettelStore } from '../../store/useZettelStore';
@@ -81,6 +82,7 @@ export function FocusScreen() {
         actions={
           focusEditing || isMobile ? undefined : (
             <div className="flex flex-none justify-end gap-2 border-t border-zk-line p-2">
+              <TwoColumnsButton />
               <PdfButton onClick={() => void actions.requestExport(focusId)} />
               <EraserButton onClick={() => void actions.requestDelete(focusId)} />
             </div>

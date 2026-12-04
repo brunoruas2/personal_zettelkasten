@@ -21,6 +21,7 @@ import {
   stepReadingScale,
   useReadingScale,
 } from '../../lib/readingFontSize';
+import { useTwoColumns } from '../../lib/twoColumns';
 
 /** A− / percentual / A+ (preferência única por dispositivo). */
 function FontSizeControl({ percent }: { percent: number }) {
@@ -218,6 +219,8 @@ export function ZettelWindow({
 }: ZettelWindowProps) {
   const { isMobile, resolveTitle, createLinked } = useLevelsEnv();
   const paper = alwaysEdit && !editing;
+  // Duas colunas: só na folha de papel (Foco desktop), regras em zkos.css.
+  const twoColumns = useTwoColumns();
   const editorOn = editing || paper;
   const [focused, setFocused] = useState(false);
   // Âmbar só na edição explícita (celular). A folha de papel do desktop tem um modo
@@ -594,6 +597,7 @@ export function ZettelWindow({
               </div>
               <div
                 ref={editRootRef}
+                data-columns={twoColumns ? '2' : undefined}
                 className="zk-edit relative flex min-h-0 flex-1 flex-col overflow-hidden"
                 onFocus={() => setFocused(true)}
                 onBlur={(e) => {
