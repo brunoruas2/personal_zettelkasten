@@ -11,7 +11,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
-import { boundariesFromUnits, clampOffset, cutAt, maxOffset, nextPage, prevPage, turnOverlap, type TurnOverlap } from '@zettelkasten/core';
+import { boundariesFromUnits, clampOffset, cutAt, maxOffset, nextPage, prevPage, turnMark, type TurnMark } from '@zettelkasten/core';
 import { MirrorStateProvider } from '../../lib/mirrorState';
 
 /** Bloco do topo da esquerda e fração dentro dele: volta ao mesmo ponto depois de editar. */
@@ -218,18 +218,19 @@ export const ConveyorColumns = forwardRef<ConveyorHandle, Props>(function Convey
     for (const r of [flashLRef, flashRRef, bandLRef, bandRRef]) r.current?.classList.remove('zk-flash-on');
   }, []);
   const flash = useCallback(
-    (o: TurnOverlap | null) => {
+    (o: TurnMark | null) => {
       clearFlash();
       const el = o?.side === 'left' ? flashLRef.current : o ? flashRRef.current : null;
       if (!o || !el) return;
-      // Linha de continuação: próxima = fim das linhas repetidas (começo do novo);
-      // anterior = começo delas (onde a página antiga começava).
-      el.style.top = `${o.side === 'left' ? o.bottom : o.top}px`;
+      // Linha de continuação: próxima = onde terminava a direita antiga;
+      // anterior = onde começava a esquerda antiga (na coluna em que está agora).
+      el.style.top = `${o.line}px`;
       // Setas na margem: ▼ no começo e ▲ no fim da faixa repetida.
       const band = o.side === 'left' ? bandLRef.current : bandRRef.current;
       if (band) {
         band.style.top = `${o.top}px`;
         band.style.height = `${o.bottom - o.top}px`;
+        band.style.display = o.bottom - o.top < 1 ? 'none' : '';
       }
       void el.offsetWidth; // reinicia a animação
       el.classList.add('zk-flash-on');
@@ -249,7 +250,7 @@ export const ConveyorColumns = forwardRef<ConveyorHandle, Props>(function Convey
       stopInertia();
       sRef.current = sNew;
       apply();
-      flash(turnOverlap(b, sOld, sNew, H));
+      flash(turnMark(b, sOld, sNew, H));
     },
     [apply, flash],
   );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boundariesFromUnits, clampOffset, cutAt, maxOffset, nextPage, prevPage, turnOverlap } from './Conveyor';
+import { boundariesFromUnits, clampOffset, cutAt, maxOffset, nextPage, prevPage, turnMark } from './Conveyor';
 
 /** Linhas de 20 px: fronteiras 20, 40, …, n·20. */
 const lines = (n: number) => Array.from({ length: n }, (_, i) => (i + 1) * 20);
@@ -85,22 +85,30 @@ describe('boundariesFromUnits', () => {
   });
 });
 
-describe('turnOverlap', () => {
+describe('turnMark', () => {
   const b = lines(50); // total 1000
   const H = 100;
 
-  it('próxima página: as linhas repetidas ficam no topo da esquerda', () => {
-    // Antes: direita 100–200. Depois: s = 140, esquerda 140–240. Repetidas: 140–200.
-    expect(turnOverlap(b, 0, nextPage(b, 0, H), H)).toEqual({ side: 'left', top: 0, bottom: 60 });
+  it('próxima página: marca o fim antigo da direita, no pé das repetidas na esquerda', () => {
+    // Antes: direita 100–200. Depois: s = 140, esquerda 140–240. Marca em 200.
+    expect(turnMark(b, 0, nextPage(b, 0, H), H)).toEqual({ side: 'left', line: 60, top: 0, bottom: 60 });
   });
 
-  it('página anterior: as linhas repetidas ficam no pé da direita', () => {
-    // Antes: esquerda 140–240. Depois: s = 0, direita 100–200. Repetidas: 140–200.
-    expect(turnOverlap(b, 140, prevPage(b, 140, H), H)).toEqual({ side: 'right', top: 40, bottom: 100 });
+  it('página anterior: marca o topo antigo da esquerda, agora na direita', () => {
+    // Antes: esquerda 140–240. Depois: s = 0, direita 100–200. Marca em 140.
+    expect(turnMark(b, 140, prevPage(b, 140, H), H)).toEqual({ side: 'right', line: 40, top: 40, bottom: 100 });
   });
 
-  it('sem movimento ou sem interseção não realça', () => {
-    expect(turnOverlap(b, 140, 140, H)).toBeNull();
-    expect(turnOverlap(b, 0, 600, H)).toBeNull();
+  it('rolagem pequena no fim: o fim antigo da direita continua na direita', () => {
+    const short = lines(12); // total 240, máximo 40
+    const n = nextPage(short, 0, H);
+    expect(n).toBe(40);
+    // Antes: direita 100–200. Depois: esquerda 40–140, direita 140–240. Marca em 200.
+    expect(turnMark(short, 0, n, H)).toEqual({ side: 'right', line: 60, top: 0, bottom: 60 });
+  });
+
+  it('sem movimento ou ponto fora da tela não marca', () => {
+    expect(turnMark(b, 140, 140, H)).toBeNull();
+    expect(turnMark(b, 0, 600, H)).toBeNull();
   });
 });

@@ -122,45 +122,43 @@ export function boundariesFromUnits(units: ReadonlyArray<readonly [number, numbe
   return uniq;
 }
 
-/** Faixa repetida depois de uma virada de página, em px da janela onde aparece. */
-export interface TurnOverlap {
+/** Marca de continuação depois de uma virada de página, em px da janela onde aparece. */
+export interface TurnMark {
   side: 'left' | 'right';
+  /** Altura da linha verde. */
+  line: number;
+  /** Faixa das setas (linhas da página antiga junto da linha), `top ≤ bottom`. */
   top: number;
   bottom: number;
 }
 
 /**
- * Linhas que estavam visíveis antes da virada e continuam visíveis depois
- * (change zkos-esteira-destaque-virada). Próxima página: o que era o pé da
- * direita e agora é o topo da esquerda. Anterior: o que era o topo da
- * esquerda e agora é o pé da direita. Sem interseção → `null`.
+ * Onde marcar a continuação depois de uma virada (change
+ * zkos-esteira-destaque-virada). Próxima página: o ponto onde terminava a
+ * direita antiga; anterior: onde começava a esquerda antiga. O ponto é
+ * marcado na coluna em que está agora — numa rolagem pequena (fim do
+ * conteúdo) o fim antigo da direita pode continuar na direita. As setas
+ * cobrem, na mesma coluna, as linhas da página antiga junto da marca.
+ * Ponto fora da tela → `null`.
  */
-export function turnOverlap(
-  boundaries: readonly number[],
-  sOld: number,
-  sNew: number,
-  H: number,
-): TurnOverlap | null {
+export function turnMark(boundaries: readonly number[], sOld: number, sNew: number, H: number): TurnMark | null {
   if (H <= 0 || Math.abs(sNew - sOld) < 0.5) return null;
+  const forward = sNew > sOld;
   const cOld = cutAt(boundaries, sOld, H);
+  const endOld = cutAt(boundaries, cOld, H);
   const cNew = cutAt(boundaries, sNew, H);
-  let top: number;
-  let bottom: number;
-  let origin: number;
-  let side: TurnOverlap['side'];
-  if (sNew > sOld) {
-    // Esquerda nova [sNew, cNew) ∩ direita antiga [cOld, fimAntigo).
-    top = Math.max(sNew, cOld);
-    bottom = Math.min(cNew, cutAt(boundaries, cOld, H));
-    origin = sNew;
-    side = 'left';
-  } else {
-    // Direita nova [cNew, fimNovo) ∩ esquerda antiga [sOld, cOld).
-    top = Math.max(cNew, sOld);
-    bottom = Math.min(cutAt(boundaries, cNew, H), cOld);
-    origin = cNew;
-    side = 'right';
-  }
-  if (bottom - top < 0.5) return null;
-  return { side, top: top - origin, bottom: bottom - origin };
+  const endNew = cutAt(boundaries, cNew, H);
+  const y = forward ? endOld : sOld;
+  const E = 0.5;
+  // No ponto exato do corte: a próxima marca o pé da esquerda; a anterior, o topo da direita.
+  const inLeft = forward ? y > sNew + E && y <= cNew + E : y >= sNew - E && y < cNew - E;
+  const inRight = !inLeft && y >= cNew - E && y <= endNew + E;
+  if (!inLeft && !inRight) return null;
+  const origin = inLeft ? sNew : cNew;
+  const colStart = origin;
+  const colEnd = inLeft ? cNew : endNew;
+  // Próxima: da antiga direita (cOld) até a marca. Anterior: da marca até o fim da antiga esquerda.
+  const top = forward ? Math.min(y, Math.max(colStart, cOld)) : y;
+  const bottom = forward ? y : Math.max(y, Math.min(colEnd, cOld));
+  return { side: inLeft ? 'left' : 'right', line: y - origin, top: top - origin, bottom: bottom - origin };
 }
