@@ -176,6 +176,11 @@ export interface ZettelWindowProps {
   actions?: ReactNode;
   /** Celular (`compact`): itens do menu `⋯` da barra de leitura (além de "Voltar"). */
   menuActions?: MenuAction[];
+  /**
+   * Permite as duas colunas (`zettel_two_columns`) no corpo: leitura, edição explícita
+   * e folha de papel. Só o Foco liga; a Mesa fica sempre em uma coluna.
+   */
+  twoColumns?: boolean;
   /** Coluna à direita (Foco no desktop: conexões). */
   side?: ReactNode;
   className?: string;
@@ -210,6 +215,7 @@ export function ZettelWindow({
   titleSuffix,
   actions,
   menuActions,
+  twoColumns: twoColumnsAllowed = false,
   side,
   className = '',
   style,
@@ -219,8 +225,9 @@ export function ZettelWindow({
 }: ZettelWindowProps) {
   const { isMobile, resolveTitle, createLinked } = useLevelsEnv();
   const paper = alwaysEdit && !editing;
-  // Duas colunas: só na folha de papel (Foco desktop), regras em zkos.css.
-  const twoColumns = useTwoColumns();
+  // Duas colunas: preferência do aparelho, só onde a tela permite (Foco); regras em zkos.css.
+  const twoColumnsPref = useTwoColumns();
+  const columns = twoColumnsAllowed && twoColumnsPref ? '2' : undefined;
   const editorOn = editing || paper;
   const [focused, setFocused] = useState(false);
   // Âmbar só na edição explícita (celular). A folha de papel do desktop tem um modo
@@ -505,7 +512,7 @@ export function ZettelWindow({
                   <p className="zk-display text-[length:calc(20px*var(--zk-read-scale,1))] text-zk-dim">Corpo ainda não baixado neste aparelho.</p>
                 )}
                 {(bodyStatus === 'ready' || bodyStatus === 'stale') && (
-                  <div className="zk-md dark cursor-default lg:max-w-[900px]" onDoubleClick={onBodyDoubleClick}>
+                  <div className="zk-md dark cursor-default lg:max-w-[900px]" data-columns={columns} onDoubleClick={onBodyDoubleClick}>
                     {body.trim() ? (
                       <MarkdownRenderer
                         body={body}
@@ -553,7 +560,7 @@ export function ZettelWindow({
                   </NeonButton>
                 </div>
               </div>
-              <div className="zk-edit flex min-h-0 flex-1 flex-col overflow-hidden">
+              <div className="zk-edit flex min-h-0 flex-1 flex-col overflow-hidden" data-columns={columns}>
                 {zettel ? (
                   <InplaceEditor
                     ref={editorRef}
@@ -597,7 +604,7 @@ export function ZettelWindow({
               </div>
               <div
                 ref={editRootRef}
-                data-columns={twoColumns ? '2' : undefined}
+                data-columns={columns}
                 className="zk-edit relative flex min-h-0 flex-1 flex-col overflow-hidden"
                 onFocus={() => setFocused(true)}
                 onBlur={(e) => {

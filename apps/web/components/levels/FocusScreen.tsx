@@ -12,6 +12,7 @@ import { ConnectionsColumn } from './ConnectionsColumn';
 import { useLevelActions } from './actions';
 import { useLevelsEnv } from './LevelsContext';
 import { discardIfEmpty } from './newNote';
+import { toggleTwoColumns, useTwoColumns } from '../../lib/twoColumns';
 
 /**
  * Nível 1 · Foco: um zettel em janela grande, leitura e edição no mesmo lugar.
@@ -25,6 +26,7 @@ export function FocusScreen() {
   const { isMobile, accentOf } = useLevelsEnv();
   const actions = useLevelActions();
   const index = useLinkIndex();
+  const twoColumns = useTwoColumns();
 
   const trail = useLevelsStore((s) => s.trail);
   const linkCount = useMemo(() => (focusId ? index.neighbors(focusId).length : 0), [index, focusId]);
@@ -71,9 +73,11 @@ export function FocusScreen() {
         linkCount={linkCount}
         compact={isMobile}
         className="min-h-0 flex-1"
+        twoColumns
         menuActions={
           isMobile
             ? [
+                { label: twoColumns ? 'Uma coluna' : 'Duas colunas', onClick: toggleTwoColumns },
                 { label: 'Exportar PDF', onClick: () => void actions.requestExport(focusId) },
                 { label: 'Apagar', onClick: () => void actions.requestDelete(focusId), danger: true },
               ]
