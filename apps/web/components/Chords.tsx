@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
+import { useMirrorState } from '../lib/mirrorState';
 import { segmentChordPair } from '@zettelkasten/core';
 import { hasInlineChords, inlineChords, isChord, isChordLine, transposeSource, tx } from '../lib/chordSyntax';
 
@@ -106,7 +107,8 @@ export function Chords({
   /** Editor do ZK//OS: botão "editar código-fonte" na barra (depois dos controles). */
   onEditSource?: () => void;
 }) {
-  const [semitones, setSemitones] = useState(0);
+  // Mesmo semitom nas duas cópias da esteira de duas colunas (por conteúdo do bloco).
+  const [semitones, setSemitones] = useMirrorState(`chords:${source}`, 0);
 
   const lines = source.split('\n');
   // Strip trailing blank lines

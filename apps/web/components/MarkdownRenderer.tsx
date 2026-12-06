@@ -11,6 +11,7 @@ import 'highlight.js/styles/github.css';
 import { highlightHtml } from '../lib/hljs';
 import { INLINE_RE, decodeText } from '../lib/markdownInline';
 import { headingIdsByLine } from '../lib/toc';
+import { useMirrorState } from '../lib/mirrorState';
 
 // Índice 0 = H1 ... índice 5 = H6. Escala decrescente de tamanho/peso,
 // mesma cor e scroll-mt-6 em todos os níveis.
@@ -167,7 +168,8 @@ function InlineImage({ src, alt, id }: { src: string; alt: string; id: string })
 }
 
 function CodeBlock({ content, lang }: { content: string; lang: string }) {
-  const [wrapped, setWrapped] = React.useState(false);
+  // Mesmo ↩/↔ nas duas cópias da esteira de duas colunas.
+  const [wrapped, setWrapped] = useMirrorState(`code:${lang}:${content}`, false);
   const [copied, setCopied] = React.useState(false);
 
   const handleCopy = React.useCallback(() => {

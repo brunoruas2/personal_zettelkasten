@@ -35,3 +35,4 @@ export * from './services/SectionParser';
 export * from './services/TypeRules';
 export * from './services/Maturity';
 export * from './services/DocumentBinarize';
+export * from './services/Conveyor';

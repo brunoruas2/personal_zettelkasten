@@ -669,59 +669,27 @@
   line-height: 1.4;
 }
 
-/* Duas colunas (Foco desktop e mobile, changes zkos-duas-colunas e
-   zkos-duas-colunas-mobile): `data-columns="2"` no .zk-edit (folha de papel e edição
-   explícita; colunas no .ProseMirror e no placeholder .zk-md) ou no próprio .zk-md
-   da leitura (título e tags ficam fora). Mesmas regras nos três, para a troca não
-   deslocar o texto. Nenhum bloco atravessa as colunas. */
-[data-columns='2'] .ProseMirror,
-[data-columns='2'] [data-card-scroll] > .zk-md,
-.zk-md[data-columns='2'] {
-  column-count: 2;
-  column-gap: 2.5rem;
-  column-rule: 1px solid var(--zk-line);
-  column-fill: balance;
-  orphans: 2;
-  widows: 2;
+/* Duas colunas = esteira (change zkos-duas-colunas-esteira): duas janelas com a
+   altura da área sobre o mesmo conteúdo (ConveyorColumns). O deslocamento é um
+   transform escrito pelo componente; aqui só a moldura. A edição é sempre em uma
+   coluna. */
+.zk-conveyor {
+  touch-action: none;
+  overscroll-behavior: contain;
 }
-/* Blocos inteiros numa coluna só (scroll container já é monolítico; o avoid
-   cobre os demais). */
-:is([data-columns='2'] .ProseMirror, [data-columns='2'] .zk-md, .zk-md[data-columns='2']) :is(
-    [data-code-block]:not([data-chords-direct]),
-    table,
-    .tableWrapper,
-    blockquote,
-    pre,
-    img,
-    svg,
-    figure
-  ) {
-  break-inside: avoid;
+.zk-conveyor-rule {
+  width: 1px;
+  background: var(--zk-line);
 }
-:is([data-columns='2'] .ProseMirror, [data-columns='2'] .zk-md, .zk-md[data-columns='2']) :is(img, svg) {
-  max-width: 100%;
+.zk-conveyor-content {
+  will-change: transform;
 }
-:is([data-columns='2'] .ProseMirror, [data-columns='2'] .zk-md, .zk-md[data-columns='2']) :is(h1, h2, h3) {
-  break-after: avoid;
-}
-/* Cifra: o bloco pode continuar na coluna seguinte. Sem rolagem horizontal
-   (scroll container não se fragmenta); `clip` corta a linha larga sem criar um. */
-:is([data-columns='2'] .ProseMirror, [data-columns='2'] .zk-md, .zk-md[data-columns='2']) :is(
-    [data-chords],
-    [data-chords-direct],
-    [data-chords-direct] [data-chords-sheet],
-    [data-chords-sheet]
-  ) {
+/* Cifra na esteira: sem rolagem horizontal (o deslocamento é vertical e
+   compartilhado); a linha larga quebra entre segmentos, como no card. */
+.zk-conveyor [data-chords],
+.zk-conveyor [data-chords-sheet] {
   overflow: visible;
   overflow-x: clip;
-  break-inside: auto;
-}
-:is([data-columns='2'] .ProseMirror, [data-columns='2'] .zk-md, .zk-md[data-columns='2']) [data-chords-bar] {
-  break-after: avoid;
-}
-/* Leitura: cada linha (par acorde+letra, linha inline) é um div; nunca se parte. */
-:is([data-columns='2'] .zk-md, .zk-md[data-columns='2']) [data-chords-sheet] > div {
-  break-inside: avoid;
 }
 
 /* Popups de autocomplete (`[[` e `/`): renderizados por portal no body,

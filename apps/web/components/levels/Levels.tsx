@@ -28,6 +28,7 @@ import { LevelsEnvProvider, useLevelsEnv } from './LevelsContext';
 import { useLevelsSync } from './useLevelsSync';
 import { useLevelActions, deleteFromLevels } from './actions';
 import { captureNote, createNote } from './newNote';
+import { getSavedTwoColumns } from '../../lib/twoColumns';
 import { useReadingScale, zkFont } from '../../lib/readingFontSize';
 
 /**
@@ -116,7 +117,7 @@ function LevelsInner() {
   }, [agentToast?.seq]);
 
   const onNew = useCallback(
-    () => void createNote({ explicitEdit: isMobile }).catch(() => showToast('Não foi possível criar o zettel')),
+    () => void createNote({ explicitEdit: isMobile || getSavedTwoColumns() }).catch(() => showToast('Não foi possível criar o zettel')),
     [showToast, isMobile],
   );
 
@@ -172,7 +173,7 @@ function LevelsInner() {
     ...types.slice(0, 12).map((t) => ({
       id: `new-${t.id}`,
       label: `Novo zettel: ${t.icon} ${t.name}`,
-      run: () => void createNote({ explicitEdit: isMobile, typeId: t.id }).catch(() => showToast('Não foi possível criar o zettel')),
+      run: () => void createNote({ explicitEdit: isMobile || getSavedTwoColumns(), typeId: t.id }).catch(() => showToast('Não foi possível criar o zettel')),
     })),
     { id: 'capture', label: 'Captura rápida', run: () => setCapture(true) },
     { id: 'search', label: 'Buscar', keys: 'Alt+B', run: () => setSearch({}) },

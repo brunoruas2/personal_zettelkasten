@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import type { Zettel } from '@zettelkasten/core';
 import { useZettelStore } from '../../store/useZettelStore';
 import { indexById } from '../../store/useLevelsStore';
@@ -22,6 +22,7 @@ import {
   useReadingScale,
 } from '../../lib/readingFontSize';
 import { useTwoColumns } from '../../lib/twoColumns';
+import { ConveyorColumns, type ConveyorAnchor, type ConveyorHandle, type PagerState } from './ConveyorColumns';
 
 /** A− / percentual / A+ (preferência única por dispositivo). */
 function FontSizeControl({ percent }: { percent: number }) {
@@ -177,8 +178,9 @@ export interface ZettelWindowProps {
   /** Celular (`compact`): itens do menu `⋯` da barra de leitura (além de "Voltar"). */
   menuActions?: MenuAction[];
   /**
-   * Permite as duas colunas (`zettel_two_columns`) no corpo: leitura, edição explícita
-   * e folha de papel. Só o Foco liga; a Mesa fica sempre em uma coluna.
+   * Permite as duas colunas (`zettel_two_columns`) na leitura, como esteira
+   * (ConveyorColumns). A edição é sempre em uma coluna. Só o Foco liga; a Mesa
+   * fica sempre em uma coluna.
    */
   twoColumns?: boolean;
   /** Coluna à direita (Foco no desktop: conexões). */
@@ -225,10 +227,10 @@ export function ZettelWindow({
 }: ZettelWindowProps) {
   const { isMobile, resolveTitle, createLinked } = useLevelsEnv();
   const paper = alwaysEdit && !editing;
-  // Duas colunas: preferência do aparelho, só onde a tela permite (Foco); regras em zkos.css.
+  // Duas colunas: preferência do aparelho, só onde a tela permite (Foco), só na leitura.
   const twoColumnsPref = useTwoColumns();
-  const columns = twoColumnsAllowed && twoColumnsPref ? '2' : undefined;
   const editorOn = editing || paper;
+  const conveyor = twoColumnsAllowed && twoColumnsPref && !editorOn;
   const [focused, setFocused] = useState(false);
   // Âmbar só na edição explícita (celular). A folha de papel do desktop tem um modo
   // só: fica na cor do cluster mesmo com o cursor no editor (change foco-sem-ambar).
@@ -413,6 +415,46 @@ export function ZettelWindow({
     return () => window.removeEventListener('keydown', onKey);
   }, [paper]);
 
+  // Esteira: botões de página e ponto de volta depois de editar (mesmo zettel).
+  const conveyorRef = useRef<ConveyorHandle>(null);
+  const [pager, setPager] = useState<PagerState>({ canPrev: false, canNext: false });
+  const anchorRef = useRef<{ id: string; anchor: ConveyorAnchor | null } | null>(null);
+  const initialAnchor = anchorRef.current?.id === id ? anchorRef.current.anchor : null;
+  useEffect(() => {
+    if (conveyor) anchorRef.current = null;
+  }, [conveyor]);
+  const startEdit = onStartEdit
+    ? () => {
+        if (conveyor) anchorRef.current = { id, anchor: conveyorRef.current?.anchor() ?? null };
+        onStartEdit();
+      }
+    : undefined;
+
+  // Botões de página na faixa só se couberem; senão vão para o menu ⋯ (medição,
+  // não tipo de aparelho). Itens marcados `data-fit-skip` não contam.
+  const controlsRef = useRef<HTMLDivElement>(null);
+  const pagerProbeRef = useRef<HTMLDivElement>(null);
+  const [pagerInline, setPagerInline] = useState(true);
+  useLayoutEffect(() => {
+    if (!conveyor) return;
+    const row = controlsRef.current;
+    if (!row) return;
+    const check = () => {
+      const probe = pagerProbeRef.current;
+      if (!probe) return;
+      const cs = getComputedStyle(row);
+      const gap = parseFloat(cs.columnGap) || 0;
+      const avail = row.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+      const items = Array.from(row.children).filter((el) => !(el as HTMLElement).hasAttribute('data-fit-skip')) as HTMLElement[];
+      const used = items.reduce((sum, el) => sum + el.offsetWidth, 0) + gap * Math.max(0, items.length - 1);
+      setPagerInline(used + gap + probe.offsetWidth <= avail);
+    };
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(row);
+    return () => ro.disconnect();
+  }, [conveyor, compact, scalePercent, onBack, onStartEdit]);
+
   // Duplo clique no corpo entra em edição com o cursor onde se clicou. O clique
   // simples só seleciona/segue links. EDIT e atalhos entram sem âncora (início).
   const onBodyDoubleClick = (e: MouseEvent<HTMLDivElement>) => {
@@ -421,7 +463,7 @@ export function ZettelWindow({
     if (t.closest('a,button,input,textarea,summary,[data-no-edit]')) return;
     caretRef.current = captureCaretAnchor(e, e.currentTarget);
     window.getSelection()?.removeAllRanges();
-    onStartEdit();
+    startEdit?.();
   };
 
   const title = meta?.title.trim() ? meta.title : 'Sem título';
@@ -430,7 +472,15 @@ export function ZettelWindow({
   const pad = isMobile ? 'px-3' : 'px-14';
   const winAccent = amber ? EDIT_ACCENT : accent;
 
+  const pagerInMenu = conveyor && !pagerInline;
+  const pagerMenu: MenuAction[] = pagerInMenu
+    ? [
+        ...(pager.canPrev ? [{ label: 'Página anterior', onClick: () => conveyorRef.current?.prev() }] : []),
+        ...(pager.canNext ? [{ label: 'Próxima página', onClick: () => conveyorRef.current?.next() }] : []),
+      ]
+    : [];
   const readingMenu: MenuAction[] = [
+    ...pagerMenu,
     ...(onBack ? [{ label: '← Voltar', onClick: onBack }] : []),
     ...(menuActions ?? []),
   ];
@@ -443,6 +493,78 @@ export function ZettelWindow({
     // As actions (focus/consult) já gravam a edição antes de trocar.
     const target = resolveTitle(t);
     if (target) onOpenLink(target);
+  };
+
+  // Título, corpo, aviso e tags. Na esteira é renderizado duas vezes: só a cópia
+  // `primary` (esquerda) edita por duplo clique e salva transposição.
+  const readingContent = (primary: boolean) => (
+    <>
+      <h1
+        className="zk-display m-0 mb-3 mt-1 font-normal leading-none"
+        style={{ color: 'var(--zk-title-color)', fontSize: 'calc(var(--zk-title-size) * var(--zk-read-scale, 1))' }}
+      >
+        {title}
+      </h1>
+      {bodyStatus === 'loading' && <p className="zk-display text-[length:calc(20px*var(--zk-read-scale,1))] text-zk-dim">carregando…</p>}
+      {bodyStatus === 'missing' && (
+        <p className="zk-display text-[length:calc(20px*var(--zk-read-scale,1))] text-zk-dim">Corpo ainda não baixado neste aparelho.</p>
+      )}
+      {(bodyStatus === 'ready' || bodyStatus === 'stale') && (
+        <div
+          className={`zk-md dark cursor-default ${conveyor ? '' : 'lg:max-w-[900px]'}`}
+          onDoubleClick={primary ? onBodyDoubleClick : undefined}
+        >
+          {body.trim() ? (
+            <MarkdownRenderer
+              body={body}
+              onBodyChange={primary && bodyStatus === 'ready' ? onBodyChange : undefined}
+              onLinkPress={openWikiLink}
+            />
+          ) : (
+            <p className="zk-display text-[length:calc(20px*var(--zk-read-scale,1))] text-zk-dim">
+              {onStartEdit ? 'Sem conteúdo. Dê dois cliques para escrever.' : 'Sem conteúdo.'}
+            </p>
+          )}
+        </div>
+      )}
+      {notice && <p className="zk-display mt-3 text-[length:calc(18px*var(--zk-read-scale,1))] text-zk-amber">{notice}</p>}
+      {tags.length > 0 && (
+        <div className="zk-tag mt-4 flex flex-wrap gap-x-3 text-[length:calc(22px*var(--zk-read-scale,1))]">
+          {tags.map((t) => (
+            <span key={t}>[{t}]</span>
+          ))}
+        </div>
+      )}
+    </>
+  );
+
+  // `probe` (-1): cópia invisível só para medir a largura; `0`: os de verdade.
+  const pagerButtons = (probe: number) => {
+    const real = probe === 0;
+    return (
+      <>
+        <NeonButton
+          data-fit-skip=""
+          tabIndex={real ? undefined : -1}
+          onMouseDown={(e: MouseEvent) => e.preventDefault()}
+          onClick={real ? () => conveyorRef.current?.prev() : undefined}
+          disabled={real && !pager.canPrev}
+          aria-label="Página anterior"
+        >
+          ◀ PÁG
+        </NeonButton>
+        <NeonButton
+          data-fit-skip=""
+          tabIndex={real ? undefined : -1}
+          onMouseDown={(e: MouseEvent) => e.preventDefault()}
+          onClick={real ? () => conveyorRef.current?.next() : undefined}
+          disabled={real && !pager.canNext}
+          aria-label="Próxima página"
+        >
+          PÁG ▶
+        </NeonButton>
+      </>
+    );
   };
 
   const editorKey = zettel ? `${zettel.id}:${zettel.updatedAt}` : null;
@@ -469,72 +591,76 @@ export function ZettelWindow({
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {!editorOn && (
             <>
-              {/* Celular: barra fixa fora da rolagem; o resto das ações mora no menu ⋯. */}
-              {compact && (
-                <div className="flex flex-none flex-wrap items-center justify-end gap-1 px-2 pb-1 pt-2">
-                  {onStartEdit && <TypePicker id={id} />}
+              {/* Barra fixa fora da rolagem: sempre no celular, e na esteira também no desktop. */}
+              {(compact || conveyor) && (
+                <div
+                  ref={controlsRef}
+                  className={`relative flex flex-none flex-wrap items-center justify-end ${compact ? 'gap-1 px-2 pb-1 pt-2' : `gap-2 ${pad} pb-2 pt-4`}`}
+                >
+                  {startEdit && <TypePicker id={id} />}
                   <FontSizeControl percent={scalePercent} />
-                  {onStartEdit && (
-                    <NeonButton onClick={onStartEdit} aria-label="Editar zettel">
+                  {conveyor && (
+                    <div
+                      ref={pagerProbeRef}
+                      data-fit-skip=""
+                      aria-hidden="true"
+                      className="pointer-events-none invisible absolute left-0 top-0 flex flex-nowrap gap-1"
+                    >
+                      {pagerButtons(-1)}
+                    </div>
+                  )}
+                  {conveyor && pagerInline && pagerButtons(0)}
+                  {!compact && onBack && (
+                    <NeonButton onClick={onBack} aria-label="Voltar ao zettel anterior">
+                      ← VOLTAR
+                    </NeonButton>
+                  )}
+                  {startEdit && (
+                    <NeonButton onClick={startEdit} aria-label="Editar zettel">
                       EDIT
                     </NeonButton>
                   )}
-                  {readingMenu.length > 0 && <ActionsMenu items={readingMenu} />}
+                  {compact
+                    ? readingMenu.length > 0 && <ActionsMenu items={readingMenu} />
+                    : pagerMenu.length > 0 && (
+                        <div data-fit-skip="">
+                          <ActionsMenu items={pagerMenu} />
+                        </div>
+                      )}
                 </div>
               )}
-              <div data-card-scroll className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain ${pad} pb-2 ${compact ? 'pt-1' : 'pt-4'}`}>
-                {!compact && (
-                  <div className="flex items-center justify-end gap-3">
-                    <div className="flex flex-none flex-wrap items-center justify-end gap-2">
-                      {onStartEdit && <TypePicker id={id} />}
-                      <FontSizeControl percent={scalePercent} />
-                      {onBack && (
-                        <NeonButton onClick={onBack} aria-label="Voltar ao zettel anterior">
-                          ← VOLTAR
-                        </NeonButton>
-                      )}
-                      {onStartEdit && (
-                        <NeonButton onClick={onStartEdit} aria-label="Editar zettel">
-                          EDIT
-                        </NeonButton>
-                      )}
+              {conveyor ? (
+                <ConveyorColumns
+                  key={id}
+                  ref={conveyorRef}
+                  padClass={isMobile ? 'px-3 pb-2' : 'px-8 pb-2'}
+                  initialAnchor={initialAnchor}
+                  onPagerState={setPager}
+                  render={readingContent}
+                />
+              ) : (
+                <div data-card-scroll className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain ${pad} pb-2 ${compact ? 'pt-1' : 'pt-4'}`}>
+                  {!compact && (
+                    <div className="flex items-center justify-end gap-3">
+                      <div className="flex flex-none flex-wrap items-center justify-end gap-2">
+                        {startEdit && <TypePicker id={id} />}
+                        <FontSizeControl percent={scalePercent} />
+                        {onBack && (
+                          <NeonButton onClick={onBack} aria-label="Voltar ao zettel anterior">
+                            ← VOLTAR
+                          </NeonButton>
+                        )}
+                        {startEdit && (
+                          <NeonButton onClick={startEdit} aria-label="Editar zettel">
+                            EDIT
+                          </NeonButton>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                )}
-                <h1
-                  className="zk-display m-0 mb-3 mt-1 font-normal leading-none"
-                  style={{ color: 'var(--zk-title-color)', fontSize: 'calc(var(--zk-title-size) * var(--zk-read-scale, 1))' }}
-                >
-                  {title}
-                </h1>
-                {bodyStatus === 'loading' && <p className="zk-display text-[length:calc(20px*var(--zk-read-scale,1))] text-zk-dim">carregando…</p>}
-                {bodyStatus === 'missing' && (
-                  <p className="zk-display text-[length:calc(20px*var(--zk-read-scale,1))] text-zk-dim">Corpo ainda não baixado neste aparelho.</p>
-                )}
-                {(bodyStatus === 'ready' || bodyStatus === 'stale') && (
-                  <div className="zk-md dark cursor-default lg:max-w-[900px]" data-columns={columns} onDoubleClick={onBodyDoubleClick}>
-                    {body.trim() ? (
-                      <MarkdownRenderer
-                        body={body}
-                        onBodyChange={bodyStatus === 'ready' ? onBodyChange : undefined}
-                        onLinkPress={openWikiLink}
-                      />
-                    ) : (
-                      <p className="zk-display text-[length:calc(20px*var(--zk-read-scale,1))] text-zk-dim">
-                        {onStartEdit ? 'Sem conteúdo. Dê dois cliques para escrever.' : 'Sem conteúdo.'}
-                      </p>
-                    )}
-                  </div>
-                )}
-                {notice && <p className="zk-display mt-3 text-[length:calc(18px*var(--zk-read-scale,1))] text-zk-amber">{notice}</p>}
-                {tags.length > 0 && (
-                  <div className="zk-tag mt-4 flex flex-wrap gap-x-3 text-[length:calc(22px*var(--zk-read-scale,1))]">
-                    {tags.map((t) => (
-                      <span key={t}>[{t}]</span>
-                    ))}
-                  </div>
-                )}
-              </div>
+                  )}
+                  {readingContent(true)}
+                </div>
+              )}
               {!compact && actions}
               {!compact && (
                 <StatusBar
@@ -560,7 +686,7 @@ export function ZettelWindow({
                   </NeonButton>
                 </div>
               </div>
-              <div className="zk-edit flex min-h-0 flex-1 flex-col overflow-hidden" data-columns={columns}>
+              <div className="zk-edit flex min-h-0 flex-1 flex-col overflow-hidden">
                 {zettel ? (
                   <InplaceEditor
                     ref={editorRef}
@@ -604,7 +730,6 @@ export function ZettelWindow({
               </div>
               <div
                 ref={editRootRef}
-                data-columns={columns}
                 className="zk-edit relative flex min-h-0 flex-1 flex-col overflow-hidden"
                 onFocus={() => setFocused(true)}
                 onBlur={(e) => {

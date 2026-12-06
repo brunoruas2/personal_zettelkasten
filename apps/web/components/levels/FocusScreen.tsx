@@ -64,7 +64,8 @@ export function FocusScreen() {
         id={focusId}
         accent={accentOf(focusId)}
         editing={focusEditing}
-        alwaysEdit={!isMobile}
+        // Folha de papel só com uma coluna; em duas, o desktop lê na esteira e edita por EDIT.
+        alwaysEdit={!isMobile && !twoColumns}
         onStartEdit={() => startEdit('focus')}
         onStopEdit={stopEdit}
         onFinished={({ empty }) => void discardIfEmpty(focusId, empty)}
