@@ -11,7 +11,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
-import { boundariesFromUnits, clampOffset, cutAt, maxOffset, nextPage, prevPage } from '@zettelkasten/core';
+import { boundariesFromUnits, clampOffset, cutAt, maxOffset, nextPage, prevPage, turnOverlap, type TurnOverlap } from '@zettelkasten/core';
 import { MirrorStateProvider } from '../../lib/mirrorState';
 
 /** Bloco do topo da esquerda e fração dentro dele: volta ao mesmo ponto depois de editar. */
@@ -109,6 +109,9 @@ export const ConveyorColumns = forwardRef<ConveyorHandle, Props>(function Convey
   const viewportRef = useRef<HTMLDivElement>(null);
   const clipRef = useRef<HTMLDivElement>(null);
   const contentARef = useRef<HTMLDivElement>(null);
+  const clipBRef = useRef<HTMLDivElement>(null);
+  const flashLRef = useRef<HTMLDivElement>(null);
+  const flashRRef = useRef<HTMLDivElement>(null);
   const contentBRef = useRef<HTMLDivElement>(null);
 
   const sRef = useRef(0);
@@ -132,6 +135,10 @@ export const ConveyorColumns = forwardRef<ConveyorHandle, Props>(function Convey
     if (contentARef.current) contentARef.current.style.transform = `translate3d(0, ${-s}px, 0)`;
     if (clipRef.current) clipRef.current.style.height = `${Math.max(0, c - s)}px`;
     if (contentBRef.current) contentBRef.current.style.transform = `translate3d(0, ${-c}px, 0)`;
+    // Pé da direita também sem meia linha: o que se vê no fim dela é o que a
+    // próxima página leva ao começo da esquerda.
+    const end = H > 0 ? cutAt(b, c, H) : c;
+    if (clipBRef.current) clipBRef.current.style.height = `${Math.max(0, end - c)}px`;
     const state = { canPrev: s > 0.5, canNext: s < maxOffset(b, H) - 0.5 };
     const prev = pagerRef.current;
     if (!prev || prev.canPrev !== state.canPrev || prev.canNext !== state.canNext) {
@@ -179,12 +186,40 @@ export const ConveyorColumns = forwardRef<ConveyorHandle, Props>(function Convey
     [schedule],
   );
 
-  const next = useCallback(() => {
-    moveTo(nextPage(boundsRef.current, sRef.current, height()));
-  }, [moveTo]);
-  const prev = useCallback(() => {
-    moveTo(prevPage(boundsRef.current, sRef.current, height()));
-  }, [moveTo]);
+  // Realce das linhas repetidas na virada de página (change zkos-esteira-destaque-virada).
+  const clearFlash = useCallback(() => {
+    flashLRef.current?.classList.remove('zk-flash-on');
+    flashRRef.current?.classList.remove('zk-flash-on');
+  }, []);
+  const flash = useCallback(
+    (o: TurnOverlap | null) => {
+      clearFlash();
+      const el = o?.side === 'left' ? flashLRef.current : o ? flashRRef.current : null;
+      if (!o || !el) return;
+      el.style.top = `${o.top}px`;
+      el.style.height = `${o.bottom - o.top}px`;
+      void el.offsetWidth; // reinicia a animação
+      el.classList.add('zk-flash-on');
+    },
+    [clearFlash],
+  );
+
+  const turn = useCallback(
+    (page: typeof nextPage) => {
+      const H = height();
+      const b = boundsRef.current;
+      const sOld = clampOffset(b, sRef.current, H);
+      const sNew = page(b, sOld, H);
+      // Aplica já (sem esperar o frame) para o realce não piscar sobre a página velha.
+      stopInertia();
+      sRef.current = sNew;
+      apply();
+      flash(turnOverlap(b, sOld, sNew, H));
+    },
+    [apply, flash],
+  );
+  const next = useCallback(() => turn(nextPage), [turn]);
+  const prev = useCallback(() => turn(prevPage), [turn]);
 
   useImperativeHandle(
     ref,
@@ -251,13 +286,14 @@ export const ConveyorColumns = forwardRef<ConveyorHandle, Props>(function Convey
       if (e.ctrlKey || e.metaKey) return;
       e.preventDefault();
       stopInertia();
+      clearFlash();
       const unit = e.deltaMode === 1 ? 20 : e.deltaMode === 2 ? height() : 1;
       sRef.current += e.deltaY * unit;
       schedule();
     };
     vp.addEventListener('wheel', onWheel, { passive: false });
     return () => vp.removeEventListener('wheel', onWheel);
-  }, [schedule]);
+  }, [schedule, clearFlash]);
 
   // PageDown/PageUp de qualquer lugar fora de campo de texto (pedal de página).
   useEffect(() => {
@@ -286,6 +322,7 @@ export const ConveyorColumns = forwardRef<ConveyorHandle, Props>(function Convey
     else if (e.key === 'Home') moveTo(0);
     else if (e.key === 'End') moveTo(Number.MAX_SAFE_INTEGER);
     else handled = false;
+    if (handled && e.key !== ' ') clearFlash();
     if (handled) e.preventDefault();
   };
 
@@ -321,6 +358,7 @@ export const ConveyorColumns = forwardRef<ConveyorHandle, Props>(function Convey
     if (!d.moving) {
       if (Math.abs(dy) < 6) return;
       d.moving = true;
+      clearFlash();
       e.currentTarget.setPointerCapture(e.pointerId);
     }
     const dt = Math.max(1, e.timeStamp - d.lastT);
@@ -383,12 +421,16 @@ export const ConveyorColumns = forwardRef<ConveyorHandle, Props>(function Convey
               {render(true)}
             </div>
           </div>
+          <div ref={flashLRef} className="zk-conveyor-flash" onAnimationEnd={clearFlash} aria-hidden="true" />
         </div>
         <div className="zk-conveyor-rule flex-none" aria-hidden="true" />
         <div className="zk-conveyor-win relative min-w-0 flex-1 overflow-hidden" aria-hidden="true" inert>
-          <div ref={contentBRef} className={`zk-conveyor-content ${padClass}`}>
-            {render(false)}
+          <div ref={clipBRef} className="absolute inset-x-0 top-0 overflow-hidden">
+            <div ref={contentBRef} className={`zk-conveyor-content ${padClass}`}>
+              {render(false)}
+            </div>
           </div>
+          <div ref={flashRRef} className="zk-conveyor-flash" onAnimationEnd={clearFlash} />
         </div>
       </div>
     </MirrorStateProvider>

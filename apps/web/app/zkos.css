@@ -684,6 +684,43 @@
 .zk-conveyor-content {
   will-change: transform;
 }
+/* Realce das linhas repetidas na virada de página (change zkos-esteira-destaque-virada):
+   camada por cima do texto, sem mexer nele, que esmaece em 1 s. */
+.zk-conveyor-flash {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+  background: rgb(var(--color-brand) / 0.18);
+}
+.zk-conveyor-flash.zk-flash-on {
+  animation: zk-conveyor-flash 1s ease-out forwards;
+}
+@keyframes zk-conveyor-flash {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zk-conveyor-flash.zk-flash-on {
+    animation: zk-conveyor-flash-step 1s step-end forwards;
+  }
+}
+@keyframes zk-conveyor-flash-step {
+  0%,
+  99% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
 /* Cifra na esteira: sem rolagem horizontal (o deslocamento é vertical e
    compartilhado); a linha larga quebra entre segmentos, como no card. */
 .zk-conveyor [data-chords],

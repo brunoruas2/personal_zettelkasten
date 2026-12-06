@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boundariesFromUnits, clampOffset, cutAt, maxOffset, nextPage, prevPage } from './Conveyor';
+import { boundariesFromUnits, clampOffset, cutAt, maxOffset, nextPage, prevPage, turnOverlap } from './Conveyor';
 
 /** Linhas de 20 px: fronteiras 20, 40, …, n·20. */
 const lines = (n: number) => Array.from({ length: n }, (_, i) => (i + 1) * 20);
@@ -82,5 +82,25 @@ describe('boundariesFromUnits', () => {
 
   it('linhas encostadas viram fronteiras separadas', () => {
     expect(boundariesFromUnits([[0, 20], [20, 40]], 40)).toEqual([20, 40]);
+  });
+});
+
+describe('turnOverlap', () => {
+  const b = lines(50); // total 1000
+  const H = 100;
+
+  it('próxima página: as linhas repetidas ficam no topo da esquerda', () => {
+    // Antes: direita 100–200. Depois: s = 140, esquerda 140–240. Repetidas: 140–200.
+    expect(turnOverlap(b, 0, nextPage(b, 0, H), H)).toEqual({ side: 'left', top: 0, bottom: 60 });
+  });
+
+  it('página anterior: as linhas repetidas ficam no pé da direita', () => {
+    // Antes: esquerda 140–240. Depois: s = 0, direita 100–200. Repetidas: 140–200.
+    expect(turnOverlap(b, 140, prevPage(b, 140, H), H)).toEqual({ side: 'right', top: 40, bottom: 100 });
+  });
+
+  it('sem movimento ou sem interseção não realça', () => {
+    expect(turnOverlap(b, 140, 140, H)).toBeNull();
+    expect(turnOverlap(b, 0, 600, H)).toBeNull();
   });
 });

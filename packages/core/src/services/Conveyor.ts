@@ -121,3 +121,46 @@ export function boundariesFromUnits(units: ReadonlyArray<readonly [number, numbe
   if (total > 0) uniq.push(Math.ceil(total));
   return uniq;
 }
+
+/** Faixa repetida depois de uma virada de página, em px da janela onde aparece. */
+export interface TurnOverlap {
+  side: 'left' | 'right';
+  top: number;
+  bottom: number;
+}
+
+/**
+ * Linhas que estavam visíveis antes da virada e continuam visíveis depois
+ * (change zkos-esteira-destaque-virada). Próxima página: o que era o pé da
+ * direita e agora é o topo da esquerda. Anterior: o que era o topo da
+ * esquerda e agora é o pé da direita. Sem interseção → `null`.
+ */
+export function turnOverlap(
+  boundaries: readonly number[],
+  sOld: number,
+  sNew: number,
+  H: number,
+): TurnOverlap | null {
+  if (H <= 0 || Math.abs(sNew - sOld) < 0.5) return null;
+  const cOld = cutAt(boundaries, sOld, H);
+  const cNew = cutAt(boundaries, sNew, H);
+  let top: number;
+  let bottom: number;
+  let origin: number;
+  let side: TurnOverlap['side'];
+  if (sNew > sOld) {
+    // Esquerda nova [sNew, cNew) ∩ direita antiga [cOld, fimAntigo).
+    top = Math.max(sNew, cOld);
+    bottom = Math.min(cNew, cutAt(boundaries, cOld, H));
+    origin = sNew;
+    side = 'left';
+  } else {
+    // Direita nova [cNew, fimNovo) ∩ esquerda antiga [sOld, cOld).
+    top = Math.max(cNew, sOld);
+    bottom = Math.min(cutAt(boundaries, cNew, H), cOld);
+    origin = cNew;
+    side = 'right';
+  }
+  if (bottom - top < 0.5) return null;
+  return { side, top: top - origin, bottom: bottom - origin };
+}
