@@ -713,7 +713,42 @@
     opacity: 0;
   }
 }
+/* Setas da faixa de transição: na margem esquerda da janela, ▼ no começo e ▲ no
+   fim da faixa repetida, ligadas por um traço fino. Triângulos em CSS (caixa
+   fixa, sem fonte). Mesmo tempo da linha. */
+.zk-conveyor-band {
+  position: absolute;
+  left: 1px;
+  top: 0;
+  width: 10px;
+  height: 0;
+  min-height: 16px;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(var(--zk-green), var(--zk-green)) center / 2px 100% no-repeat;
+  filter: drop-shadow(0 0 3px rgb(57 255 136 / 0.7));
+}
+.zk-conveyor-band::before,
+.zk-conveyor-band::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+}
+.zk-conveyor-band::before {
+  top: 0;
+  border-top: 8px solid var(--zk-green);
+}
+.zk-conveyor-band::after {
+  bottom: 0;
+  border-bottom: 8px solid var(--zk-green);
+}
+.zk-conveyor-band.zk-flash-on {
+  animation: zk-conveyor-flash 10s linear forwards;
+}
 @media (prefers-reduced-motion: reduce) {
+  .zk-conveyor-band.zk-flash-on,
   .zk-conveyor-flash.zk-flash-on {
     animation: zk-conveyor-flash-step 10s step-end forwards;
   }

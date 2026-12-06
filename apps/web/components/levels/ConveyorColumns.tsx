@@ -38,6 +38,11 @@ interface Props {
   onPagerState?: (state: PagerState) => void;
   /** Classes de padding de cada janela. */
   padClass?: string;
+  /**
+   * Seletor do bloco que, se couber inteiro nas duas janelas a partir do topo
+   * dele, abre já no topo da esquerda (Foco: a primeira cifra).
+   */
+  startAt?: string;
 }
 
 /**
@@ -103,7 +108,7 @@ function measureBoundaries(root: HTMLElement): number[] {
  * deslocamento é um `transform` escrito direto no DOM.
  */
 export const ConveyorColumns = forwardRef<ConveyorHandle, Props>(function ConveyorColumns(
-  { render, initialAnchor, onPagerState, padClass = '' },
+  { render, initialAnchor, onPagerState, padClass = '', startAt },
   ref,
 ) {
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -112,6 +117,8 @@ export const ConveyorColumns = forwardRef<ConveyorHandle, Props>(function Convey
   const clipBRef = useRef<HTMLDivElement>(null);
   const flashLRef = useRef<HTMLDivElement>(null);
   const flashRRef = useRef<HTMLDivElement>(null);
+  const bandLRef = useRef<HTMLDivElement>(null);
+  const bandRRef = useRef<HTMLDivElement>(null);
   const contentBRef = useRef<HTMLDivElement>(null);
 
   const sRef = useRef(0);
@@ -120,6 +127,8 @@ export const ConveyorColumns = forwardRef<ConveyorHandle, Props>(function Convey
   const inertiaRef = useRef(0);
   const pagerRef = useRef<PagerState | null>(null);
   const anchorRef = useRef(initialAnchor ?? null);
+  // Até a primeira rolagem/virada, cada medição pode reposicionar no `startAt`.
+  const userMovedRef = useRef(false);
   const onPagerRef = useRef(onPagerState);
   onPagerRef.current = onPagerState;
 
@@ -173,12 +182,30 @@ export const ConveyorColumns = forwardRef<ConveyorHandle, Props>(function Convey
         const top = el.getBoundingClientRect().top - a.getBoundingClientRect().top;
         sRef.current = top + anchor.frac * el.offsetHeight;
       } else sRef.current = Number.MAX_SAFE_INTEGER; // bloco sumiu: vai ao fim
+      userMovedRef.current = true;
+    } else if (startAt && !userMovedRef.current) {
+      // Bloco curto (cifra): se cabe inteiro nas duas janelas a partir do topo
+      // dele, abre ali — título e texto acima ficam fora da tela.
+      const el = a.querySelector<HTMLElement>(startAt);
+      const H = height();
+      if (el && H > 0) {
+        const aTop = a.getBoundingClientRect().top;
+        const r = el.getBoundingClientRect();
+        const top = r.top - aTop;
+        const bottom = r.bottom - aTop;
+        const b = boundsRef.current;
+        const end = cutAt(b, cutAt(b, top, H), H);
+        // Última fronteira dentro do bloco (a borda de baixo não é linha).
+        const lastInside = b.filter((x) => x <= bottom + 1).pop() ?? bottom;
+        sRef.current = end >= lastInside - 0.5 ? top : 0;
+      }
     }
     apply();
-  }, [apply]);
+  }, [apply, startAt]);
 
   const moveTo = useCallback(
     (s: number) => {
+      userMovedRef.current = true;
       stopInertia();
       sRef.current = s;
       schedule();
@@ -188,8 +215,7 @@ export const ConveyorColumns = forwardRef<ConveyorHandle, Props>(function Convey
 
   // Realce das linhas repetidas na virada de página (change zkos-esteira-destaque-virada).
   const clearFlash = useCallback(() => {
-    flashLRef.current?.classList.remove('zk-flash-on');
-    flashRRef.current?.classList.remove('zk-flash-on');
+    for (const r of [flashLRef, flashRRef, bandLRef, bandRRef]) r.current?.classList.remove('zk-flash-on');
   }, []);
   const flash = useCallback(
     (o: TurnOverlap | null) => {
@@ -199,8 +225,15 @@ export const ConveyorColumns = forwardRef<ConveyorHandle, Props>(function Convey
       // Linha de continuação: próxima = fim das linhas repetidas (começo do novo);
       // anterior = começo delas (onde a página antiga começava).
       el.style.top = `${o.side === 'left' ? o.bottom : o.top}px`;
+      // Setas na margem: ▼ no começo e ▲ no fim da faixa repetida.
+      const band = o.side === 'left' ? bandLRef.current : bandRRef.current;
+      if (band) {
+        band.style.top = `${o.top}px`;
+        band.style.height = `${o.bottom - o.top}px`;
+      }
       void el.offsetWidth; // reinicia a animação
       el.classList.add('zk-flash-on');
+      band?.classList.add('zk-flash-on');
     },
     [clearFlash],
   );
@@ -211,6 +244,7 @@ export const ConveyorColumns = forwardRef<ConveyorHandle, Props>(function Convey
       const b = boundsRef.current;
       const sOld = clampOffset(b, sRef.current, H);
       const sNew = page(b, sOld, H);
+      userMovedRef.current = true;
       // Aplica já (sem esperar o frame) para o realce não piscar sobre a página velha.
       stopInertia();
       sRef.current = sNew;
@@ -288,6 +322,7 @@ export const ConveyorColumns = forwardRef<ConveyorHandle, Props>(function Convey
       e.preventDefault();
       stopInertia();
       clearFlash();
+      userMovedRef.current = true;
       const unit = e.deltaMode === 1 ? 20 : e.deltaMode === 2 ? height() : 1;
       sRef.current += e.deltaY * unit;
       schedule();
@@ -359,6 +394,7 @@ export const ConveyorColumns = forwardRef<ConveyorHandle, Props>(function Convey
     if (!d.moving) {
       if (Math.abs(dy) < 6) return;
       d.moving = true;
+      userMovedRef.current = true;
       clearFlash();
       e.currentTarget.setPointerCapture(e.pointerId);
     }
@@ -423,6 +459,7 @@ export const ConveyorColumns = forwardRef<ConveyorHandle, Props>(function Convey
             </div>
           </div>
           <div ref={flashLRef} className="zk-conveyor-flash" onAnimationEnd={clearFlash} aria-hidden="true" />
+          <div ref={bandLRef} className="zk-conveyor-band" aria-hidden="true" />
         </div>
         <div className="zk-conveyor-rule flex-none" aria-hidden="true" />
         <div className="zk-conveyor-win relative min-w-0 flex-1 overflow-hidden" aria-hidden="true" inert>
@@ -432,6 +469,7 @@ export const ConveyorColumns = forwardRef<ConveyorHandle, Props>(function Convey
             </div>
           </div>
           <div ref={flashRRef} className="zk-conveyor-flash" onAnimationEnd={clearFlash} />
+          <div ref={bandRRef} className="zk-conveyor-band" />
         </div>
       </div>
     </MirrorStateProvider>

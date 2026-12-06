@@ -636,6 +636,7 @@ export function ZettelWindow({
                   padClass={isMobile ? 'px-3 pb-2' : 'px-8 pb-2'}
                   initialAnchor={initialAnchor}
                   onPagerState={setPager}
+                  startAt="[data-chords]"
                   render={readingContent}
                 />
               ) : (
