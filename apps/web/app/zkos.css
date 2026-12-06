@@ -684,32 +684,38 @@
 .zk-conveyor-content {
   will-change: transform;
 }
-/* Realce das linhas repetidas na virada de página (change zkos-esteira-destaque-virada):
-   camada por cima do texto, sem mexer nele, que esmaece em 1 s. */
+/* Linha de continuação na virada de página (change zkos-esteira-destaque-virada):
+   linha verde entre as linhas, onde a página anterior terminava (próxima) ou
+   começava (anterior). Fica 10 s e esmaece no último segundo; não cobre texto. */
 .zk-conveyor-flash {
   position: absolute;
   left: 0;
   right: 0;
   top: 0;
-  height: 0;
+  height: 3px;
+  margin-top: -1.5px;
   opacity: 0;
   pointer-events: none;
-  background: rgb(var(--color-brand) / 0.18);
+  background: var(--zk-green);
+  box-shadow:
+    0 0 6px var(--zk-green),
+    0 0 14px rgb(57 255 136 / 0.6);
 }
 .zk-conveyor-flash.zk-flash-on {
-  animation: zk-conveyor-flash 1s ease-out forwards;
+  animation: zk-conveyor-flash 10s linear forwards;
 }
 @keyframes zk-conveyor-flash {
-  from {
+  0%,
+  90% {
     opacity: 1;
   }
-  to {
+  100% {
     opacity: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .zk-conveyor-flash.zk-flash-on {
-    animation: zk-conveyor-flash-step 1s step-end forwards;
+    animation: zk-conveyor-flash-step 10s step-end forwards;
   }
 }
 @keyframes zk-conveyor-flash-step {

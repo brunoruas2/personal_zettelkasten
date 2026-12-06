@@ -196,8 +196,9 @@ export const ConveyorColumns = forwardRef<ConveyorHandle, Props>(function Convey
       clearFlash();
       const el = o?.side === 'left' ? flashLRef.current : o ? flashRRef.current : null;
       if (!o || !el) return;
-      el.style.top = `${o.top}px`;
-      el.style.height = `${o.bottom - o.top}px`;
+      // Linha de continuação: próxima = fim das linhas repetidas (começo do novo);
+      // anterior = começo delas (onde a página antiga começava).
+      el.style.top = `${o.side === 'left' ? o.bottom : o.top}px`;
       void el.offsetWidth; // reinicia a animação
       el.classList.add('zk-flash-on');
     },
