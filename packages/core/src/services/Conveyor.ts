@@ -138,10 +138,17 @@ export interface TurnMark {
  * direita antiga; anterior: onde começava a esquerda antiga. O ponto é
  * marcado na coluna em que está agora — numa rolagem pequena (fim do
  * conteúdo) o fim antigo da direita pode continuar na direita. As setas
- * cobrem, na mesma coluna, as linhas da página antiga junto da marca.
+ * cobrem, na mesma coluna, até `bandLines` linhas da página antiga junto da
+ * marca (o fim da página é o que se lê na hora de virar).
  * Ponto fora da tela → `null`.
  */
-export function turnMark(boundaries: readonly number[], sOld: number, sNew: number, H: number): TurnMark | null {
+export function turnMark(
+  boundaries: readonly number[],
+  sOld: number,
+  sNew: number,
+  H: number,
+  bandLines = 5,
+): TurnMark | null {
   if (H <= 0 || Math.abs(sNew - sOld) < 0.5) return null;
   const forward = sNew > sOld;
   const cOld = cutAt(boundaries, sOld, H);
@@ -157,8 +164,20 @@ export function turnMark(boundaries: readonly number[], sOld: number, sNew: numb
   const origin = inLeft ? sNew : cNew;
   const colStart = origin;
   const colEnd = inLeft ? cNew : endNew;
-  // Próxima: da antiga direita (cOld) até a marca. Anterior: da marca até o fim da antiga esquerda.
-  const top = forward ? Math.min(y, Math.max(colStart, cOld)) : y;
-  const bottom = forward ? y : Math.max(y, Math.min(colEnd, cOld));
+  // Próxima: as últimas linhas antes da marca (sem passar do começo da antiga
+  // direita nem da coluna). Anterior: as primeiras linhas depois dela.
+  let top: number;
+  let bottom: number;
+  if (forward) {
+    const i = firstAbove(boundaries, y + E) - 1; // fronteira da marca
+    const linesTop = i - bandLines >= 0 ? boundaries[i - bandLines] : 0;
+    top = Math.min(y, Math.max(colStart, cOld, linesTop));
+    bottom = y;
+  } else {
+    const j = firstAbove(boundaries, y + E) + bandLines - 1;
+    const linesBottom = j < boundaries.length ? boundaries[j] : conveyorTotal(boundaries);
+    top = y;
+    bottom = Math.max(y, Math.min(colEnd, cOld, linesBottom));
+  }
   return { side: inLeft ? 'left' : 'right', line: y - origin, top: top - origin, bottom: bottom - origin };
 }

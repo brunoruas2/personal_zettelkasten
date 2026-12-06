@@ -107,6 +107,22 @@ describe('turnMark', () => {
     expect(turnMark(short, 0, n, H)).toEqual({ side: 'right', line: 60, top: 0, bottom: 60 });
   });
 
+  it('setas só nas 5 últimas linhas antes da marca', () => {
+    const b30 = lines(30); // total 600
+    const H2 = 200; // 10 linhas por coluna
+    const n = nextPage(b30, 0, H2);
+    expect(n).toBe(200); // limitado pelo máximo: esquerda 200–400
+    // Marca em 400 (fim antigo da direita), pé da esquerda; setas 300–400.
+    expect(turnMark(b30, 0, n, H2)).toEqual({ side: 'left', line: 200, top: 100, bottom: 200 });
+  });
+
+  it('anterior: setas só nas 5 primeiras linhas depois da marca', () => {
+    const b30 = lines(30);
+    const H2 = 200;
+    // Antes: esquerda 200–400. Depois: s = 0, direita 200–400. Marca em 200; setas 200–300.
+    expect(turnMark(b30, 200, 0, H2)).toEqual({ side: 'right', line: 0, top: 0, bottom: 100 });
+  });
+
   it('sem movimento ou ponto fora da tela não marca', () => {
     expect(turnMark(b, 140, 140, H)).toBeNull();
     expect(turnMark(b, 0, 600, H)).toBeNull();
