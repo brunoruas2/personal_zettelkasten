@@ -122,62 +122,27 @@ export function boundariesFromUnits(units: ReadonlyArray<readonly [number, numbe
   return uniq;
 }
 
-/** Marca de continuação depois de uma virada de página, em px da janela onde aparece. */
-export interface TurnMark {
+/** Ponto de virada, em px da janela onde aparece. */
+export interface TurnPoint {
   side: 'left' | 'right';
-  /** Altura da linha verde. */
+  /** Altura da linha verde na janela. */
   line: number;
-  /** Faixa das setas (linhas da página antiga junto da linha), `top ≤ bottom`. */
-  top: number;
-  bottom: number;
 }
 
 /**
- * Onde marcar a continuação depois de uma virada (change
- * zkos-esteira-destaque-virada). Próxima página: o ponto onde terminava a
- * direita antiga; anterior: onde começava a esquerda antiga. O ponto é
- * marcado na coluna em que está agora — numa rolagem pequena (fim do
- * conteúdo) o fim antigo da direita pode continuar na direita. As setas
- * cobrem, na mesma coluna, até `bandLines` linhas da página antiga junto da
- * marca (o fim da página é o que se lê na hora de virar).
- * Ponto fora da tela → `null`.
+ * Onde a próxima página vai começar, na posição atual (change
+ * zkos-esteira-destaque-virada): a linha que, depois de `nextPage`, fica no
+ * topo da esquerda. Em geral está na direita (começo das linhas de
+ * sobreposição); perto do fim, a página anda pouco e o ponto pode estar
+ * ainda na esquerda. Sem próxima página → `null`.
  */
-export function turnMark(
-  boundaries: readonly number[],
-  sOld: number,
-  sNew: number,
-  H: number,
-  bandLines = 5,
-): TurnMark | null {
-  if (H <= 0 || Math.abs(sNew - sOld) < 0.5) return null;
-  const forward = sNew > sOld;
-  const cOld = cutAt(boundaries, sOld, H);
-  const endOld = cutAt(boundaries, cOld, H);
-  const cNew = cutAt(boundaries, sNew, H);
-  const endNew = cutAt(boundaries, cNew, H);
-  const y = forward ? endOld : sOld;
+export function turnPoint(boundaries: readonly number[], s: number, H: number, overlap = 3): TurnPoint | null {
+  if (H <= 0) return null;
+  const n = nextPage(boundaries, s, H, overlap);
+  if (n <= s + 0.5) return null;
+  const c = cutAt(boundaries, s, H);
+  const end = cutAt(boundaries, c, H);
   const E = 0.5;
-  // No ponto exato do corte: a próxima marca o pé da esquerda; a anterior, o topo da direita.
-  const inLeft = forward ? y > sNew + E && y <= cNew + E : y >= sNew - E && y < cNew - E;
-  const inRight = !inLeft && y >= cNew - E && y <= endNew + E;
-  if (!inLeft && !inRight) return null;
-  const origin = inLeft ? sNew : cNew;
-  const colStart = origin;
-  const colEnd = inLeft ? cNew : endNew;
-  // Próxima: as últimas linhas antes da marca (sem passar do começo da antiga
-  // direita nem da coluna). Anterior: as primeiras linhas depois dela.
-  let top: number;
-  let bottom: number;
-  if (forward) {
-    const i = firstAbove(boundaries, y + E) - 1; // fronteira da marca
-    const linesTop = i - bandLines >= 0 ? boundaries[i - bandLines] : 0;
-    top = Math.min(y, Math.max(colStart, cOld, linesTop));
-    bottom = y;
-  } else {
-    const j = firstAbove(boundaries, y + E) + bandLines - 1;
-    const linesBottom = j < boundaries.length ? boundaries[j] : conveyorTotal(boundaries);
-    top = y;
-    bottom = Math.max(y, Math.min(colEnd, cOld, linesBottom));
-  }
-  return { side: inLeft ? 'left' : 'right', line: y - origin, top: top - origin, bottom: bottom - origin };
+  if (n >= c - E) return n <= end + E ? { side: 'right', line: n - c } : null;
+  return { side: 'left', line: n - s };
 }

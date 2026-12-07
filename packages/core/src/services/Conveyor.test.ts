@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boundariesFromUnits, clampOffset, cutAt, maxOffset, nextPage, prevPage, turnMark } from './Conveyor';
+import { boundariesFromUnits, clampOffset, cutAt, maxOffset, nextPage, prevPage, turnPoint } from './Conveyor';
 
 /** Linhas de 20 px: fronteiras 20, 40, …, n·20. */
 const lines = (n: number) => Array.from({ length: n }, (_, i) => (i + 1) * 20);
@@ -85,46 +85,30 @@ describe('boundariesFromUnits', () => {
   });
 });
 
-describe('turnMark', () => {
+describe('turnPoint', () => {
   const b = lines(50); // total 1000
   const H = 100;
 
-  it('próxima página: marca o fim antigo da direita, no pé das repetidas na esquerda', () => {
-    // Antes: direita 100–200. Depois: s = 140, esquerda 140–240. Marca em 200.
-    expect(turnMark(b, 0, nextPage(b, 0, H), H)).toEqual({ side: 'left', line: 60, top: 0, bottom: 60 });
+  it('marca na direita o começo das linhas que vão para o topo da esquerda', () => {
+    // s = 0: direita 100–200; próxima página começa em 140.
+    expect(turnPoint(b, 0, H)).toEqual({ side: 'right', line: 40 });
+    // Depois de virar, a nova direita (240–340) marca 280.
+    expect(turnPoint(b, 140, H)).toEqual({ side: 'right', line: 40 });
   });
 
-  it('página anterior: marca o topo antigo da esquerda, agora na direita', () => {
-    // Antes: esquerda 140–240. Depois: s = 0, direita 100–200. Marca em 140.
-    expect(turnMark(b, 140, prevPage(b, 140, H), H)).toEqual({ side: 'right', line: 40, top: 40, bottom: 100 });
+  it('acompanha a rolagem contínua', () => {
+    // s = 10: esquerda corta em 100, direita 100–200, próxima em 140.
+    expect(turnPoint(b, 10, H)).toEqual({ side: 'right', line: 40 });
   });
 
-  it('rolagem pequena no fim: o fim antigo da direita continua na direita', () => {
+  it('rolagem pequena no fim: o ponto pode estar na esquerda', () => {
     const short = lines(12); // total 240, máximo 40
-    const n = nextPage(short, 0, H);
-    expect(n).toBe(40);
-    // Antes: direita 100–200. Depois: esquerda 40–140, direita 140–240. Marca em 200.
-    expect(turnMark(short, 0, n, H)).toEqual({ side: 'right', line: 60, top: 0, bottom: 60 });
+    expect(nextPage(short, 0, H)).toBe(40);
+    expect(turnPoint(short, 0, H)).toEqual({ side: 'left', line: 40 });
   });
 
-  it('setas só nas 5 últimas linhas antes da marca', () => {
-    const b30 = lines(30); // total 600
-    const H2 = 200; // 10 linhas por coluna
-    const n = nextPage(b30, 0, H2);
-    expect(n).toBe(200); // limitado pelo máximo: esquerda 200–400
-    // Marca em 400 (fim antigo da direita), pé da esquerda; setas 300–400.
-    expect(turnMark(b30, 0, n, H2)).toEqual({ side: 'left', line: 200, top: 100, bottom: 200 });
-  });
-
-  it('anterior: setas só nas 5 primeiras linhas depois da marca', () => {
-    const b30 = lines(30);
-    const H2 = 200;
-    // Antes: esquerda 200–400. Depois: s = 0, direita 200–400. Marca em 200; setas 200–300.
-    expect(turnMark(b30, 200, 0, H2)).toEqual({ side: 'right', line: 0, top: 0, bottom: 100 });
-  });
-
-  it('sem movimento ou ponto fora da tela não marca', () => {
-    expect(turnMark(b, 140, 140, H)).toBeNull();
-    expect(turnMark(b, 0, 600, H)).toBeNull();
+  it('sem próxima página não marca', () => {
+    expect(turnPoint(b, maxOffset(b, H), H)).toBeNull();
+    expect(turnPoint(lines(4), 0, H)).toBeNull();
   });
 });
