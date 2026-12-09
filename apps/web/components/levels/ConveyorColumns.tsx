@@ -153,6 +153,10 @@ export const ConveyorColumns = forwardRef<ConveyorHandle, Props>(function Convey
       if (!el) continue;
       if (p?.side === side) {
         el.style.top = `${p.line}px`;
+        // Barras laterais até o pé visível da coluna do ponto (o trecho que a
+        // próxima página leva ao topo da esquerda).
+        const foot = side === 'right' ? end - c : c - s;
+        el.style.height = `${Math.max(0, foot - p.line)}px`;
         el.style.display = '';
       } else el.style.display = 'none';
     }
@@ -444,7 +448,7 @@ export const ConveyorColumns = forwardRef<ConveyorHandle, Props>(function Convey
               {render(false)}
             </div>
           </div>
-          <div ref={markRRef} className="zk-conveyor-mark" style={{ display: 'none' }} />
+          <div ref={markRRef} className="zk-conveyor-mark" style={{ display: 'none' }} aria-hidden="true" />
         </div>
       </div>
     </MirrorStateProvider>
