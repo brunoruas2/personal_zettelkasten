@@ -18,6 +18,14 @@
   --zk-black: #04060b;
   /* Cor da janela: cada <ZkWin> sobrescreve com a cor do cluster. */
   --zk-accent: var(--zk-cyan);
+  /* Árvore de listas: cores por profundidade na ordem do `git log --graph`
+     (vermelho, verde, amarelo, azul, magenta, ciano), tons para fundo escuro. */
+  --zk-tree-0: #ff6b6b;
+  --zk-tree-1: #5fd068;
+  --zk-tree-2: #e5c07b;
+  --zk-tree-3: #61afef;
+  --zk-tree-4: #c678dd;
+  --zk-tree-5: #56b6c2;
 }
 
 /* A preferência de fonte (Configurações → Aparência) não vale no ZK//OS: tudo é VT323.
@@ -553,6 +561,119 @@
 [data-mobile] .zk-md .leading-relaxed,
 [data-mobile] .zk-edit .ProseMirror p {
   line-height: 1.4;
+}
+
+/* Árvore de listas (change lista-em-arvore). Lista de marcadores aninhada, sem item
+   numerado nem de tarefa, marcada com `data-zk-tree` (leitura: MarkdownRenderer;
+   edição: createListTreeDecorations). Cada item tem `data-zk-tree-c` = profundidade % 6.
+   Geometria (mesma na leitura e na edição):
+     - li raiz: bolinha em x = 0; texto em d + t.
+     - sublista: recuada para que o li filho comece no centro da bolinha do pai
+       (x da trilha); bolinha do filho centrada em x = i, texto em i - r + d + t.
+     - li filho: ::before = canto ├/╰ da trilha até a bolinha; fundo = trilha vertical
+       na altura inteira (só se não for o último, para atravessar a sublista dele).
+     - 1ª linha do pai: ::after = haste da bolinha até os filhos.
+   Sem espaço entre itens: um vão quebraria a trilha. */
+:is(.zk-md, .zk-edit .ProseMirror) ul[data-zk-tree] {
+  --zk-tree-d: 9px;
+  --zk-tree-r: 4.5px;
+  --zk-tree-i: 20px;
+  --zk-tree-t: 8px;
+  --zk-tree-w: 1.5px;
+  list-style: none;
+}
+.zk-edit .ProseMirror ul[data-zk-tree] {
+  margin: 4px 0;
+  padding-left: 4px; /* = pl-1 do wrapper da leitura */
+}
+:is(.zk-md, .zk-edit .ProseMirror) ul[data-zk-tree] ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+[data-zk-tree-c='0'] { --zk-tree-c: var(--zk-tree-0); --zk-tree-next: var(--zk-tree-1); }
+[data-zk-tree-c='1'] { --zk-tree-c: var(--zk-tree-1); --zk-tree-next: var(--zk-tree-2); }
+[data-zk-tree-c='2'] { --zk-tree-c: var(--zk-tree-2); --zk-tree-next: var(--zk-tree-3); }
+[data-zk-tree-c='3'] { --zk-tree-c: var(--zk-tree-3); --zk-tree-next: var(--zk-tree-4); }
+[data-zk-tree-c='4'] { --zk-tree-c: var(--zk-tree-4); --zk-tree-next: var(--zk-tree-5); }
+[data-zk-tree-c='5'] { --zk-tree-c: var(--zk-tree-5); --zk-tree-next: var(--zk-tree-0); }
+
+:is(.zk-md, .zk-edit .ProseMirror) ul[data-zk-tree] li {
+  position: relative;
+  margin: 0;
+  padding-left: calc(var(--zk-tree-d) + var(--zk-tree-t));
+}
+:is(.zk-md, .zk-edit .ProseMirror) ul[data-zk-tree] li li {
+  padding-left: calc(var(--zk-tree-i) - var(--zk-tree-r) + var(--zk-tree-d) + var(--zk-tree-t));
+}
+/* Editor: o <p> herda a entrelinha do li, como o texto do item na leitura. */
+.zk-edit .ProseMirror ul[data-zk-tree] li > p {
+  line-height: inherit;
+}
+
+/* Sublista: começa no centro da bolinha do pai. */
+.zk-md ul[data-zk-tree] li > [data-zk-tree-children],
+.zk-edit .ProseMirror ul[data-zk-tree] li > ul {
+  margin-left: calc(var(--zk-tree-r) - var(--zk-tree-d) - var(--zk-tree-t));
+}
+
+/* Bolinha: vazia (folha) ou cheia (tem filhos), centrada na 1ª linha. */
+:is(.zk-md, .zk-edit .ProseMirror) ul[data-zk-tree] li::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: calc(0.5lh - var(--zk-tree-r));
+  width: var(--zk-tree-d);
+  height: var(--zk-tree-d);
+  box-sizing: border-box;
+  border: var(--zk-tree-w) solid var(--zk-tree-c);
+  border-radius: 50%;
+  pointer-events: none;
+}
+:is(.zk-md, .zk-edit .ProseMirror) ul[data-zk-tree] li li::after {
+  left: calc(var(--zk-tree-i) - var(--zk-tree-r));
+}
+.zk-md ul[data-zk-tree] li[data-zk-tree-parent]::after,
+.zk-edit .ProseMirror ul[data-zk-tree] li:has(> ul)::after {
+  background: var(--zk-tree-c);
+}
+
+/* Trilha vertical que segue até o próximo irmão (atravessa a sublista deste). */
+:is(.zk-md, .zk-edit .ProseMirror) ul[data-zk-tree] li li:not(:last-child) {
+  background: linear-gradient(var(--zk-tree-c), var(--zk-tree-c)) no-repeat 0 0 / var(--zk-tree-w) 100%;
+}
+/* Canto: da trilha até a bolinha; arredondado (╰) no último filho. */
+:is(.zk-md, .zk-edit .ProseMirror) ul[data-zk-tree] li li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(var(--zk-tree-i) - var(--zk-tree-r) - 2px);
+  height: calc(0.5lh + var(--zk-tree-w) / 2);
+  box-sizing: border-box;
+  border-left: var(--zk-tree-w) solid var(--zk-tree-c);
+  border-bottom: var(--zk-tree-w) solid var(--zk-tree-c);
+  pointer-events: none;
+}
+:is(.zk-md, .zk-edit .ProseMirror) ul[data-zk-tree] li li:last-child::before {
+  border-bottom-left-radius: 6px;
+}
+
+/* Haste: da bolinha do pai até o topo da sublista, na cor dos filhos. */
+.zk-md ul[data-zk-tree] li[data-zk-tree-parent] > [data-zk-tree-row],
+.zk-edit .ProseMirror ul[data-zk-tree] li:has(> ul) > p:first-child {
+  position: relative;
+}
+.zk-md ul[data-zk-tree] li[data-zk-tree-parent] > [data-zk-tree-row]::after,
+.zk-edit .ProseMirror ul[data-zk-tree] li:has(> ul) > p:first-child::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--zk-tree-r) - var(--zk-tree-d) - var(--zk-tree-t));
+  top: calc(0.5lh + var(--zk-tree-r));
+  bottom: 0;
+  width: var(--zk-tree-w);
+  background: var(--zk-tree-next);
+  pointer-events: none;
 }
 
 /* Título e corpo na edição ocupam o mesmo lugar que na leitura (margem --zk-pad-x,

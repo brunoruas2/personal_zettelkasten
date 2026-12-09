@@ -92,14 +92,52 @@ function buildNestedList(
   return root;
 }
 
+/**
+ * Lista desenhada como árvore no ZK//OS (`zkos.css`, `[data-zk-tree]`): só de
+ * marcadores, com ao menos um filho, sem item numerado nem de tarefa em nível algum.
+ */
+function isTreeList(nodes: ListNode[]): boolean {
+  let nested = false;
+  const ok = (list: ListNode[]): boolean =>
+    list.every((n) => {
+      if (n.ordered || n.checked !== undefined) return false;
+      if (n.children.length > 0) nested = true;
+      return ok(n.children);
+    });
+  return ok(nodes) && nested;
+}
+
 function renderListNodes(
   nodes: ListNode[],
   keyPrefix: string,
   onLinkPress: (title: string) => void,
   depth = 0,
   disableWikiLinks = false,
+  tree = depth === 0 && isTreeList(nodes),
 ): React.ReactNode {
   if (nodes.length === 0) return null;
+  if (tree) {
+    return (
+      <ul key={keyPrefix} className={depth === 0 ? 'my-1' : undefined} data-zk-tree={depth === 0 ? '' : undefined}>
+        {nodes.map((node, idx) => (
+          <li
+            key={idx}
+            data-zk-tree-c={depth % 6}
+            data-zk-tree-parent={node.children.length > 0 ? '' : undefined}
+          >
+            <div data-zk-tree-row="" className="text-zinc-800 dark:text-zinc-200">
+              {renderInline(node.text, onLinkPress, `${keyPrefix}-${idx}`, disableWikiLinks)}
+            </div>
+            {node.children.length > 0 && (
+              <div data-zk-tree-children="">
+                {renderListNodes(node.children, `${keyPrefix}-c${idx}`, onLinkPress, depth + 1, disableWikiLinks, true)}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    );
+  }
   return (
     <ul key={keyPrefix} className={`${depth === 0 ? 'my-1' : 'mt-0.5'} space-y-0.5`}>
       {nodes.map((node, idx) => (
@@ -129,7 +167,7 @@ function renderListNodes(
           </div>
           {node.children.length > 0 && (
             <div className="pl-5">
-              {renderListNodes(node.children, `${keyPrefix}-c${idx}`, onLinkPress, depth + 1, disableWikiLinks)}
+              {renderListNodes(node.children, `${keyPrefix}-c${idx}`, onLinkPress, depth + 1, disableWikiLinks, false)}
             </div>
           )}
         </li>

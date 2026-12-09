@@ -416,6 +416,72 @@ function chordDecorations(doc: PMNode): DecorationSet {
   return DecorationSet.create(doc, decos);
 }
 
+// --- Árvore de listas ------------------------------------------------------
+
+/** `bulletList` sem `orderedList`/`taskList` em nível algum e com ao menos uma sublista. */
+function isTreeList(list: PMNode): boolean {
+  let nested = false;
+  let ok = true;
+  list.descendants((n) => {
+    if (!ok) return false;
+    const t = n.type.name;
+    if (t === 'orderedList' || t === 'taskList') ok = false;
+    else if (t === 'bulletList') nested = true;
+    return ok;
+  });
+  return ok && nested;
+}
+
+function listTreeDecorations(doc: PMNode): DecorationSet {
+  const decos: Decoration[] = [];
+  const walk = (list: PMNode, pos: number, depth: number) => {
+    // `pos` = posição do nó de lista; o conteúdo começa em pos + 1.
+    list.forEach((item, offset) => {
+      const itemPos = pos + 1 + offset;
+      decos.push(Decoration.node(itemPos, itemPos + item.nodeSize, { 'data-zk-tree-c': String(depth % 6) }));
+      item.forEach((child, childOffset) => {
+        if (child.type.name === 'bulletList') walk(child, itemPos + 1 + childOffset, depth + 1);
+      });
+    });
+  };
+  doc.descendants((node, pos) => {
+    if (node.type.name !== 'bulletList') return true;
+    if (isTreeList(node)) {
+      decos.push(Decoration.node(pos, pos + node.nodeSize, { 'data-zk-tree': '' }));
+      walk(node, pos, 0);
+    }
+    return false; // sublistas são tratadas pelo `walk` (ou não são árvore)
+  });
+  return DecorationSet.create(doc, decos);
+}
+
+const treeKey = new PluginKey<DecorationSet>('zkListTreeDecorations');
+
+/**
+ * Marca listas de marcadores aninhadas (`data-zk-tree` na raiz, `data-zk-tree-c`
+ * = profundidade % 6 em cada item) para o desenho em árvore do ZK//OS (`zkos.css`),
+ * o mesmo que o `MarkdownRenderer` faz na leitura. Só atributos: o doc não muda.
+ */
+export function createListTreeDecorations() {
+  return Extension.create({
+    name: 'zkListTreeDecorations',
+    addProseMirrorPlugins() {
+      return [
+        new Plugin<DecorationSet>({
+          key: treeKey,
+          state: {
+            init: (_, state) => listTreeDecorations(state.doc),
+            apply: (tr, old) => (tr.docChanged ? listTreeDecorations(tr.doc) : old),
+          },
+          props: {
+            decorations: (state) => treeKey.getState(state),
+          },
+        }),
+      ];
+    },
+  });
+}
+
 const chordKey = new PluginKey<DecorationSet>('zkChordDecorations');
 
 /**

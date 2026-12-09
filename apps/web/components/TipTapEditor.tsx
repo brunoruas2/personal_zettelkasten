@@ -45,7 +45,7 @@ import { ZettelImage } from './ZettelImage';
 import { Chords } from './Chords';
 import { AbcNotation } from './AbcNotation';
 import { placeCaret, type CaretAnchor } from '../lib/caretAnchor';
-import { createWikiLinkDecorations, createCodeHighlight, createChordDecorations } from '../lib/editorDecorations';
+import { createWikiLinkDecorations, createCodeHighlight, createChordDecorations, createListTreeDecorations } from '../lib/editorDecorations';
 import { transposeLine } from '../lib/chordSyntax';
 import { useDrawingEditHost } from '../hooks/useDrawingEditHost';
 import { drawingStore, emptyDrawingRecord, subscribeDrawingsBusy, getDrawingsBusy } from '../lib/drawingSync';
@@ -1407,6 +1407,7 @@ export const TipTapEditor = forwardRef<TipTapEditorHandle, Props>(
         createWikiLinkDecorations(() => onWikiLinkOpenRef.current),
         createCodeHighlight(RENDERED_LANGS),
         createChordDecorations(),
+        createListTreeDecorations(),
       ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
