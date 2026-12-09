@@ -93,18 +93,11 @@ function buildNestedList(
 }
 
 /**
- * Lista desenhada como árvore no ZK//OS (`zkos.css`, `[data-zk-tree]`): só de
- * marcadores, com ao menos um filho, sem item numerado nem de tarefa em nível algum.
+ * Lista desenhada como árvore no ZK//OS (`zkos.css`, `[data-zk-tree]`): toda lista,
+ * plana ou aninhada, marcadores e numeradas misturados — exceto com item de tarefa.
  */
 function isTreeList(nodes: ListNode[]): boolean {
-  let nested = false;
-  const ok = (list: ListNode[]): boolean =>
-    list.every((n) => {
-      if (n.ordered || n.checked !== undefined) return false;
-      if (n.children.length > 0) nested = true;
-      return ok(n.children);
-    });
-  return ok(nodes) && nested;
+  return nodes.every((n) => n.checked === undefined && isTreeList(n.children));
 }
 
 function renderListNodes(
@@ -125,7 +118,11 @@ function renderListNodes(
             data-zk-tree-c={depth % 6}
             data-zk-tree-parent={node.children.length > 0 ? '' : undefined}
           >
-            <div data-zk-tree-row="" className="text-zinc-800 dark:text-zinc-200">
+            <div
+              data-zk-tree-row=""
+              data-zk-tree-n={node.ordered ? idx + 1 : undefined}
+              className="text-zinc-800 dark:text-zinc-200"
+            >
               {renderInline(node.text, onLinkPress, `${keyPrefix}-${idx}`, disableWikiLinks)}
             </div>
             {node.children.length > 0 && (

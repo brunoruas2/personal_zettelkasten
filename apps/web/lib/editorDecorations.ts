@@ -418,34 +418,41 @@ function chordDecorations(doc: PMNode): DecorationSet {
 
 // --- Árvore de listas ------------------------------------------------------
 
-/** `bulletList` sem `orderedList`/`taskList` em nível algum e com ao menos uma sublista. */
+const TREE_LISTS = new Set(['bulletList', 'orderedList']);
+
+/** Lista (marcadores/numerada, plana ou aninhada) sem `taskList` em nível algum. */
 function isTreeList(list: PMNode): boolean {
-  let nested = false;
   let ok = true;
   list.descendants((n) => {
-    if (!ok) return false;
-    const t = n.type.name;
-    if (t === 'orderedList' || t === 'taskList') ok = false;
-    else if (t === 'bulletList') nested = true;
+    if (n.type.name === 'taskList') ok = false;
     return ok;
   });
-  return ok && nested;
+  return ok;
 }
 
 function listTreeDecorations(doc: PMNode): DecorationSet {
   const decos: Decoration[] = [];
   const walk = (list: PMNode, pos: number, depth: number) => {
     // `pos` = posição do nó de lista; o conteúdo começa em pos + 1.
+    const ordered = list.type.name === 'orderedList';
+    const start = ordered ? Number(list.attrs.start ?? 1) || 1 : 0;
+    let index = 0;
     list.forEach((item, offset) => {
       const itemPos = pos + 1 + offset;
       decos.push(Decoration.node(itemPos, itemPos + item.nodeSize, { 'data-zk-tree-c': String(depth % 6) }));
       item.forEach((child, childOffset) => {
-        if (child.type.name === 'bulletList') walk(child, itemPos + 1 + childOffset, depth + 1);
+        const childPos = itemPos + 1 + childOffset;
+        // Número na 1ª linha (o `attr()` do CSS lê o atributo do próprio elemento).
+        if (ordered && childOffset === 0 && child.type.name === 'paragraph') {
+          decos.push(Decoration.node(childPos, childPos + child.nodeSize, { 'data-zk-tree-n': String(start + index) }));
+        }
+        if (TREE_LISTS.has(child.type.name)) walk(child, childPos, depth + 1);
       });
+      index++;
     });
   };
   doc.descendants((node, pos) => {
-    if (node.type.name !== 'bulletList') return true;
+    if (!TREE_LISTS.has(node.type.name)) return true;
     if (isTreeList(node)) {
       decos.push(Decoration.node(pos, pos + node.nodeSize, { 'data-zk-tree': '' }));
       walk(node, pos, 0);
