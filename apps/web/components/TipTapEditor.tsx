@@ -738,7 +738,7 @@ function CodeBlockNodeView({ node, updateAttributes, editor, getPos }: {
     const keepFocus = (e: { preventDefault(): void }) => e.preventDefault();
     const barBtn = 'flex h-6 w-6 items-center justify-center rounded text-base leading-none';
     return (
-      <NodeViewWrapper as="div" data-code-block data-chords data-chords-direct className="my-3 overflow-hidden">
+      <NodeViewWrapper as="div" data-code-block spellCheck={false} data-chords data-chords-direct className="my-3 overflow-hidden">
         <div contentEditable={false} data-chords-bar className="flex select-none items-center gap-1 px-3 py-1.5">
           <span className="flex-1 text-xs">cifra</span>
           {editor.isEditable && (
@@ -790,7 +790,7 @@ function CodeBlockNodeView({ node, updateAttributes, editor, getPos }: {
           : 'w-full min-w-0 max-h-64 lg:max-h-[32rem] overflow-y-auto p-2'
         : 'min-w-0 pt-2';
     return (
-      <NodeViewWrapper as="div" data-code-block data-rendered data-open={open ? '' : undefined} className={wrapperClass}>
+      <NodeViewWrapper as="div" data-code-block spellCheck={false} data-rendered data-open={open ? '' : undefined} className={wrapperClass}>
         <div data-code-col className={codeColClass}>{codeArea}</div>
         <div contentEditable={false} data-render-col className={renderColClass}>
           {renderedView}
@@ -802,7 +802,7 @@ function CodeBlockNodeView({ node, updateAttributes, editor, getPos }: {
 
   if (!isDiagram) {
     return (
-      <NodeViewWrapper as="div" data-code-block className="my-2 rounded-lg bg-zinc-100 dark:bg-zinc-800 overflow-x-auto">
+      <NodeViewWrapper as="div" data-code-block spellCheck={false} className="my-2 rounded-lg bg-zinc-100 dark:bg-zinc-800 overflow-x-auto">
         {codeArea}
       </NodeViewWrapper>
     );
@@ -823,7 +823,7 @@ function CodeBlockNodeView({ node, updateAttributes, editor, getPos }: {
     : 'w-full min-w-0 max-h-64 lg:max-h-[32rem] overflow-y-auto p-2 border-t border-zinc-200 dark:border-zinc-700';
 
   return (
-    <NodeViewWrapper as="div" data-code-block className={wrapperClass}>
+    <NodeViewWrapper as="div" data-code-block spellCheck={false} className={wrapperClass}>
       <div className={codeColClass}>{codeArea}</div>
       <div contentEditable={false} className={previewColClass}>
         {renderedView}
@@ -1384,7 +1384,13 @@ export const TipTapEditor = forwardRef<TipTapEditorHandle, Props>(
       return [
         // paragraph desligado no StarterKit para o CustomParagraph assumir a
         // serialização markdown (parágrafo vazio → sentinela NBSP).
-        StarterKit.configure({ codeBlock: false, link: false, paragraph: false }),
+        StarterKit.configure({
+          codeBlock: false,
+          link: false,
+          paragraph: false,
+          // Código inline não passa pela correção ortográfica (change remover-galaxia).
+          code: { HTMLAttributes: { spellcheck: 'false' } },
+        }),
         CustomParagraph,
         CustomCodeBlock,
         Table.configure({ resizable: false }),

@@ -7,11 +7,11 @@
  *
  * What is being tested:
  *  1. The service worker activates and takes control of the page.
- *  2. Offline, the galaxy (`/`, the only app route) loads from the shell cache.
+ *  2. Offline, ZK//OS (`/`, the only app route) loads from the shell cache.
  *  3. Offline, an old link (`/zettel/:id`) falls back to the shell instead of
  *     a native network error, and the legacy per-route cache is gone.
- *  4. After an online session, the galaxy renders the zettel's card from
- *     IndexedDB when offline (`/?z=<id>` flies to it).
+ *  4. After an online session, ZK//OS shows the zettel in Focus from
+ *     IndexedDB when offline (`/?z=<id>`).
  *
  * The e2e/mock-api.mjs server handles Go API calls (port 3001) so that:
  *  - AuthProvider can authenticate (POST /api/auth/refresh)
@@ -81,7 +81,7 @@ test.describe('Service Worker', () => {
 });
 
 test.describe('Offline navigation', () => {
-  test('galaxy loads from the shell cache when offline', async ({ page, context }) => {
+  test('ZK//OS loads from the shell cache when offline', async ({ page, context }) => {
     await bypassMiddleware(context);
     await page.goto('/');
     await waitForSwController(page);
@@ -187,8 +187,15 @@ test.describe('Full offline flow', () => {
     }
     expect(navError, 'Offline navigation should not throw').toBeNull();
 
-    // `?z=` lands at card zoom: the card title renders from IndexedDB.
-    await expect(page.locator('[data-galaxy-card] h3', { hasText: 'Zettel Offline Test' }))
-      .toBeVisible({ timeout: 15_000 });
+    // `?z=` opens the zettel in Focus: its title renders from IndexedDB —
+    // as text in reading mode, or as the input value in the desktop editor.
+    await page.waitForFunction(
+      (title) =>
+        Array.from(document.querySelectorAll('[data-zettel-title]')).some((el) =>
+          (el instanceof HTMLInputElement ? el.value : el.textContent ?? '').includes(title),
+        ),
+      'Zettel Offline Test',
+      { timeout: 15_000 },
+    );
   });
 });

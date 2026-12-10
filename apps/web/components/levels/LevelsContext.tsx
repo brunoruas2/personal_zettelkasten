@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { seedBodyWithParent } from '@zettelkasten/core';
 import { useZettelStore } from '../../store/useZettelStore';
-import { useGalaxyData, type GalaxyData } from '../galaxy/useGalaxyData';
+import { useMapData, type MapData } from './useMapData';
 
 /** Cor padrão de janela/bolinha sem cluster configurado (ciano do tema). */
 export const DEFAULT_ACCENT = '#19f2ff';
@@ -16,7 +16,7 @@ export const EDIT_ACCENT = '#ffb000';
  * celular. Montado uma vez em `Levels`.
  */
 export interface LevelsEnv {
-  data: GalaxyData;
+  data: MapData;
   /** Cor do cluster do zettel (ou o ciano do tema). */
   accentOf: (id: string) => string;
   /** `[[título]]` → id, sem caixa (mesma regra do `findByTitle`). */
@@ -73,7 +73,7 @@ export function useLandscapeShort(): boolean {
 }
 
 export function LevelsEnvProvider({ children }: { children: ReactNode }) {
-  const data = useGalaxyData();
+  const data = useMapData();
   const isMobile = useIsMobile();
   const isLandscape = useLandscapeShort();
   const createZettel = useZettelStore((s) => s.createZettel);

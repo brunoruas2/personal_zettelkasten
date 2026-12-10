@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useLinkIndex } from '../../hooks/useLinkIndex';
-import { TOUCH_TARGET } from '../../lib/galaxy/touch';
+import { TOUCH_TARGET } from '../../lib/touch';
 
 const MAX_CHIPS = 6;
 

@@ -9,7 +9,7 @@ import { getRecentIds } from '../../lib/recentZettels';
 import { useZettelBody } from '../../hooks/useZettelBody';
 import { MarkdownRenderer } from '../MarkdownRenderer';
 import { TagChip } from './TagChip';
-import type { RelatedItem } from '../../lib/galaxy/related';
+import type { RelatedItem } from '../../lib/related';
 
 const DEBOUNCE_MS = 200;
 const PREVIEW_DEBOUNCE_MS = 150;
@@ -32,7 +32,7 @@ type Sort = 'relevance' | 'recent';
  * carrega o corpo de um zettel por vez, com espera na troca de seleção — segurar
  * ↓ não carrega um corpo por tecla.
  */
-export function GalaxySearch({
+export function SearchModal({
   initial,
   canFly,
   isUnplaced,

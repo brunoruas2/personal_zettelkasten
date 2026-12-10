@@ -9,7 +9,7 @@ import { useThemeVariant } from './themeVariant';
  * aceita escuro por sistema ou por ancestral `.dark`). `Esc` vai na fase de
  * captura para fechar este modal antes de qualquer overlay de dentro.
  */
-export function GalaxyModal({
+export function AppModal({
   title,
   onClose,
   children,

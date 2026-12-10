@@ -1,10 +1,10 @@
-import type { GalaxyData } from '../galaxy/useGalaxyData';
+import type { MapData } from './useMapData';
 
 /** Teto do recorte usado para enquadrar o botão FOCO. */
 export const SLICE_CAP = 400;
 
 export interface MapSlice {
-  /** Índices (em `GalaxyData`) das bolinhas desenhadas por inteiro. */
+  /** Índices (em `MapData`) das bolinhas desenhadas por inteiro. */
   list: number[];
   mask: Uint8Array;
 }
@@ -14,7 +14,7 @@ export interface MapSlice {
  * Sem sementes na base (foco oculto, sem posição), cai nos zettels mais
  * ligados. Serve só ao enquadramento da câmera; o mapa desenha tudo.
  */
-export function computeSlice(data: GalaxyData, seeds: number[], cap = SLICE_CAP): MapSlice {
+export function computeSlice(data: MapData, seeds: number[], cap = SLICE_CAP): MapSlice {
   const mask = new Uint8Array(data.count);
   const list: number[] = [];
   const queue: number[] = [];
@@ -42,7 +42,7 @@ export function computeSlice(data: GalaxyData, seeds: number[], cap = SLICE_CAP)
 }
 
 /** Todos os zettels posicionados e visíveis: é o que o mapa desenha. */
-export function allSlice(data: GalaxyData): MapSlice {
+export function allSlice(data: MapData): MapSlice {
   const mask = new Uint8Array(data.count).fill(1);
   const list = Array.from({ length: data.count }, (_, i) => i);
   return { list, mask };
@@ -55,7 +55,7 @@ export interface Box {
   maxY: number;
 }
 
-export function boundsOf(data: GalaxyData, indices: number[]): Box | null {
+export function boundsOf(data: MapData, indices: number[]): Box | null {
   if (indices.length === 0) return null;
   let b: Box | null = null;
   for (const i of indices) {

@@ -7,7 +7,7 @@ import { useZettelStore } from '../../store/useZettelStore';
 import { useSyncStore } from '../../store/useSyncStore';
 import type { SyncStatus } from '../../lib/sync';
 import { NeonButton } from '../zkos';
-import { GalaxyMenu, type MenuAction } from '../galaxy/GalaxyTopBar';
+import { AppMenu, type MenuAction } from '../shared/AppMenu';
 import { useLevelActions } from './actions';
 import { useLevelsEnv } from './LevelsContext';
 import { zkFont } from '../../lib/readingFontSize';
@@ -58,7 +58,7 @@ export function LevelsTopBar({
       </NeonButton>
       {menuOpen && (
         <div className="absolute right-0 top-full z-50 mt-2 w-64">
-          <GalaxyMenu
+          <AppMenu
             status={status}
             onClose={() => setMenuOpen(false)}
             onAction={(a) => {

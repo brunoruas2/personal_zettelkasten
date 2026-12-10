@@ -6,7 +6,7 @@
 
 export const GRID_CELL = 2048;
 
-export class GalaxyGrid {
+export class MapGrid {
   private cells = new Map<string, number[]>();
 
   constructor(
@@ -15,7 +15,7 @@ export class GalaxyGrid {
     count: number,
   ) {
     for (let i = 0; i < count; i++) {
-      const k = GalaxyGrid.key(Math.floor(xs[i] / GRID_CELL), Math.floor(ys[i] / GRID_CELL));
+      const k = MapGrid.key(Math.floor(xs[i] / GRID_CELL), Math.floor(ys[i] / GRID_CELL));
       let cell = this.cells.get(k);
       if (!cell) {
         cell = [];
@@ -49,7 +49,7 @@ export class GalaxyGrid {
     }
     for (let cx = cx0; cx <= cx1; cx++) {
       for (let cy = cy0; cy <= cy1; cy++) {
-        const indices = this.cells.get(GalaxyGrid.key(cx, cy));
+        const indices = this.cells.get(MapGrid.key(cx, cy));
         if (indices) cb(indices, cx, cy);
       }
     }

@@ -4,7 +4,7 @@ import { useEffect, useMemo } from 'react';
 import { analyzeSubtree } from '@zettelkasten/core';
 import { useZettelStore } from '../store/useZettelStore';
 import { useOfflineRouter } from '../hooks/useOfflineRouter';
-import { useThemeVariant } from './galaxy/themeVariant';
+import { useThemeVariant } from './shared/themeVariant';
 
 interface Props {
   open: boolean;

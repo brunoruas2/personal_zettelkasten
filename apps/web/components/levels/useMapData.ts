@@ -5,8 +5,15 @@ import type { Link, ZettelMeta } from '@zettelkasten/core';
 import { useZettelStore } from '../../store/useZettelStore';
 import { positionStore, subscribePositions } from '../../lib/positionSync';
 import { buildNebulaMap, buildNodeColorMap, type NodeColorRule } from '../../lib/graphColors';
-import { GalaxyGrid, GRID_CELL } from '../../lib/galaxy/grid';
-import type { BBox } from '../../lib/galaxy/camera';
+import { MapGrid, GRID_CELL } from '../../lib/map/grid';
+
+/** Caixa envolvente em coordenadas de mundo. */
+export interface BBox {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
 
 /** Nebulosa agregada por célula e cor — usada com o zoom bem afastado. */
 export interface CellNebula {
@@ -17,11 +24,11 @@ export interface CellNebula {
 }
 
 /**
- * Dados da galáxia em arrays planos (índice = posição no array), só dos
+ * Dados do Mapa em arrays planos (índice = posição no array), só dos
  * zettels posicionados e visíveis. Recalculado quando índice, posições,
  * links, tags excluídas ou cores mudam — nunca por frame.
  */
-export interface GalaxyData {
+export interface MapData {
   count: number;
   ids: string[];
   metas: ZettelMeta[];
@@ -38,7 +45,7 @@ export interface GalaxyData {
   adjacency: number[][];
   /** Índices em ordem de importância para os rótulos. */
   labelOrder: number[];
-  grid: GalaxyGrid;
+  grid: MapGrid;
   cellNebulas: CellNebula[];
   bbox: BBox | null;
   /** Zettels visíveis (sem tag excluída) que ainda não têm posição. */
@@ -60,7 +67,7 @@ function build(
   links: Link[],
   excludedTags: string[],
   rules: NodeColorRule[],
-): GalaxyData {
+): MapData {
   const excluded = new Set(excludedTags);
   const visible = excluded.size
     ? zettels.filter((z) => !z.tags.some((t) => excluded.has(t)))
@@ -154,7 +161,7 @@ function build(
     isRoot,
     adjacency,
     labelOrder,
-    grid: new GalaxyGrid(xs, ys, count),
+    grid: new MapGrid(xs, ys, count),
     cellNebulas,
     bbox,
     unplacedIds,
@@ -162,7 +169,7 @@ function build(
   };
 }
 
-export function useGalaxyData(): GalaxyData {
+export function useMapData(): MapData {
   const zettels = useZettelStore((s) => s.zettels);
   const links = useZettelStore((s) => s.links);
   const excludedTags = useZettelStore((s) => s.graphExcludedTags);

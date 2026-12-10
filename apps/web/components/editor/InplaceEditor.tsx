@@ -306,6 +306,7 @@ export const InplaceEditor = forwardRef<
         <input
           ref={titleRef}
           data-zettel-title
+          spellCheck
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           onBlur={() => void saveTitle()}
@@ -376,6 +377,7 @@ export const InplaceEditor = forwardRef<
                 schedule();
               }}
               placeholder="Escreva…"
+              spellCheck
               fontSize={isMobile ? fontSize : 15}
               zettels={zettels}
               onEditorReady={setEditor}

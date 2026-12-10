@@ -1,4 +1,4 @@
-import type { SaveStatus } from '../galaxy/InplaceEditor';
+import type { SaveStatus } from '../editor/InplaceEditor';
 
 /** Código exibido na barra de título: `ZK-` + fim do id (só para olhar, não é chave). */
 export function zkCode(id: string): string {

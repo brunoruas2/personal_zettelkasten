@@ -73,11 +73,11 @@ self.addEventListener('activate', (event) => {
 // Intercept hard navigation requests (full page load, PWA launch, window.location.href).
 //
 // Strategy:
-//   Online  → fetch from network. A successful load of `/` (the galaxy, with
+//   Online  → fetch from network. A successful load of `/` (ZK//OS, with
 //             or without `?z=`) refreshes the shell copy, so the offline shell
 //             follows deploys. Nothing is cached per URL — `?z=<id>` would
 //             otherwise create one entry per zettel.
-//   Offline → serve the shell (`/`) for any navigation; the galaxy renders
+//   Offline → serve the shell (`/`) for any navigation; ZK//OS renders
 //             from IndexedDB. If nothing is cached, serve a minimal HTML.
 //
 // Why we do NOT use Response.redirect('/', 302) as a fallback:
@@ -140,7 +140,7 @@ self.addEventListener('fetch', (event) => {
         // Network failed (offline).
         // Search only our managed caches to avoid accidentally serving an RSC
         // payload (text/x-component) that Workbox cached at the same URL.
-        // Any route offline → the galaxy shell (old links like /zettel/:id
+        // Any route offline → the app shell (old links like /zettel/:id
         // included: their redirect is server-side).
         const shell = await caches.match('/', { cacheName: SHELL_CACHE });
         if (shell) return shell;

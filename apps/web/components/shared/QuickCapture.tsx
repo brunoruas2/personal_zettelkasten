@@ -5,7 +5,7 @@ import { useState } from 'react';
 /**
  * Corpo do modal de captura rápida: um campo, `Enter` grava, `Shift+Enter`
  * quebra a linha. A 1ª linha vira o título (ver `splitCapture`). O `Esc` e o
- * foco inicial são do `GalaxyModal`.
+ * foco inicial são do `AppModal`.
  */
 export function QuickCapture({ onSubmit }: { onSubmit: (text: string) => void }) {
   const [text, setText] = useState('');

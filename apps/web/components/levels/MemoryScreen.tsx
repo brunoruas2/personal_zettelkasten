@@ -13,7 +13,7 @@ import { useLevelActions } from './actions';
 import { DEFAULT_ACCENT, useLevelsEnv } from './LevelsContext';
 import { zkCode } from './format';
 import { ConnectionLists } from './ConnectionsColumn';
-import { editedAgo } from '../galaxy/HoverCard';
+import { editedAgo } from '../../lib/editedAgo';
 
 /** Desktop: nomes dos zettels abertos na Mesa; clicar torna o zettel ativo. */
 export function MemoryList() {

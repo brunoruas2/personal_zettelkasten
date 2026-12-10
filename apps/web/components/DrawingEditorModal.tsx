@@ -28,7 +28,7 @@ import {
 import { sceneToSvg } from '../lib/sketchRender'
 import { measureDrawingBytes } from '../lib/drawingWeight'
 import { useDrawingFocusStore } from '../store/useDrawingFocusStore'
-import { useThemeVariant } from './galaxy/themeVariant'
+import { useThemeVariant } from './shared/themeVariant'
 import {
   drawingStore,
   saveDrawingLocal,

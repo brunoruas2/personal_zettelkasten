@@ -5,16 +5,16 @@ import type { Level } from '@zettelkasten/core';
 import { useLevelsStore } from '../../store/useLevelsStore';
 import { useZettelStore } from '../../store/useZettelStore';
 import { useDeleteRequestStore } from '../../store/useDeleteRequestStore';
-import { DeleteZettelModal } from '../galaxy/DeleteZettelModal';
+import { DeleteZettelModal } from '../shared/DeleteZettelModal';
 import { ExportScopeModal } from '../ExportScopeModal';
 import { useExportRequestStore } from '../../store/useExportRequestStore';
 import { NeonButton, Vignette } from '../zkos';
-import { GalaxyModal } from '../galaxy/GalaxyModal';
-import { GalaxySearch, type SearchFilters } from '../galaxy/GalaxySearch';
-import { QuickCapture } from '../galaxy/QuickCapture';
-import { ThemeVariantContext } from '../galaxy/themeVariant';
-import { CommandPalette, type PaletteAction } from '../galaxy/CommandPalette';
-import type { MenuAction } from '../galaxy/GalaxyTopBar';
+import { AppModal } from '../shared/AppModal';
+import { SearchModal, type SearchFilters } from '../shared/SearchModal';
+import { QuickCapture } from '../shared/QuickCapture';
+import { ThemeVariantContext } from '../shared/themeVariant';
+import { CommandPalette, type PaletteAction } from '../shared/CommandPalette';
+import type { MenuAction } from '../shared/AppMenu';
 import { SettingsPanel } from '../panels/SettingsPanel';
 import { TagsPanel } from '../panels/TagsPanel';
 import { PasskeysPanel } from '../panels/PasskeysPanel';
@@ -214,8 +214,8 @@ function LevelsInner() {
       )}
 
       {search && (
-        <GalaxyModal title="Busca" onClose={() => setSearch(null)} wide>
-          <GalaxySearch
+        <AppModal title="Busca" onClose={() => setSearch(null)} wide>
+          <SearchModal
             initial={search}
             canFly={() => true}
             isUnplaced={(id) => unplacedSet.has(id)}
@@ -234,10 +234,10 @@ function LevelsInner() {
             }}
             onTag={(tag) => setSearch({ tags: [tag] })}
           />
-        </GalaxyModal>
+        </AppModal>
       )}
       {capture && (
-        <GalaxyModal title="Captura rápida" onClose={() => setCapture(false)}>
+        <AppModal title="Captura rápida" onClose={() => setCapture(false)}>
           <QuickCapture
             onSubmit={(text) => {
               setCapture(false);
@@ -246,10 +246,10 @@ function LevelsInner() {
               });
             }}
           />
-        </GalaxyModal>
+        </AppModal>
       )}
       {palette && (
-        <GalaxyModal title="Paleta de comandos" onClose={() => setPalette(false)}>
+        <AppModal title="Paleta de comandos" onClose={() => setPalette(false)}>
           <CommandPalette
             actions={paletteActions}
             onClose={() => setPalette(false)}
@@ -257,7 +257,7 @@ function LevelsInner() {
             onZettelFocus={(id) => void actions.focus(id)}
             onTag={(tag) => setSearch({ tags: [tag] })}
           />
-        </GalaxyModal>
+        </AppModal>
       )}
       {deleteMeta && (
         <DeleteZettelModal
@@ -273,12 +273,12 @@ function LevelsInner() {
         <ExportScopeModal open zettelId={exportId} onClose={clearExport} />
       )}
       {modal === 'settings' && (
-        <GalaxyModal title="Configurações" onClose={() => setModal(null)}>
+        <AppModal title="Configurações" onClose={() => setModal(null)}>
           <SettingsPanel embedded />
-        </GalaxyModal>
+        </AppModal>
       )}
       {modal === 'tags' && (
-        <GalaxyModal title="Tags" onClose={() => setModal(null)}>
+        <AppModal title="Tags" onClose={() => setModal(null)}>
           <TagsPanel
             embedded
             onTag={(tag) => {
@@ -286,17 +286,17 @@ function LevelsInner() {
               setSearch({ tags: [tag] });
             }}
           />
-        </GalaxyModal>
+        </AppModal>
       )}
       {modal === 'types' && (
-        <GalaxyModal title="Tipos de zettel" onClose={() => setModal(null)}>
+        <AppModal title="Tipos de zettel" onClose={() => setModal(null)}>
           <TypesPanel embedded />
-        </GalaxyModal>
+        </AppModal>
       )}
       {modal === 'passkeys' && (
-        <GalaxyModal title="Passkeys" onClose={() => setModal(null)}>
+        <AppModal title="Passkeys" onClose={() => setModal(null)}>
           <PasskeysPanel embedded />
-        </GalaxyModal>
+        </AppModal>
       )}
     </div>
   );

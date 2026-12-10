@@ -24,7 +24,6 @@ export * from './services/ChordWrap';
 export * from './services/FirstLine';
 export * from './services/CaptureSplit';
 export * from './services/RelatedZettels';
-export * from './services/BackStack';
 export * from './services/FocusGate';
 export * from './services/Levels';
 export * from './services/AbcNotes';
