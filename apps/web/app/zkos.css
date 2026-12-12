@@ -611,6 +611,12 @@
 .zk-edit .ProseMirror :is(ul, ol)[data-zk-tree] li > p {
   line-height: inherit;
 }
+/* Item vazio: vence a regra do parágrafo vazio (24 px), que desalinhava bolinha e cursor
+   (change arvore-item-vazio-alinhado). */
+.zk-edit .ProseMirror :is(ul, ol)[data-zk-tree] li > p:has(> br.ProseMirror-trailingBreak:only-child) {
+  height: auto;
+  line-height: inherit;
+}
 
 /* Sublista: começa no centro da bolinha do pai. */
 .zk-md :is(ul, ol)[data-zk-tree] li > [data-zk-tree-children],
