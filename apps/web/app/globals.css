@@ -321,7 +321,7 @@ select {
   .zk-paper [data-zk-tree] li li::before {
     border-color: var(--zk-tree-c) !important;
   }
-  .zk-paper [data-zk-tree] li[data-zk-tree-parent]::after {
+  .zk-paper [data-zk-tree] li::after {
     background-color: var(--zk-tree-c) !important;
   }
   .zk-paper [data-zk-tree] li[data-zk-tree-parent] > [data-zk-tree-row]::after {
