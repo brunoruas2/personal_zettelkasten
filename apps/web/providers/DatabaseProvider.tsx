@@ -273,8 +273,12 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
 
   if (!ready) {
     return (
-      <div className="flex h-screen items-center justify-center bg-zinc-50 dark:bg-zinc-950">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand border-t-transparent" />
+      // Tema ZK//OS, como o carregamento do /login (spec zkos-theme): sem flash claro.
+      <div className="zk-root zk-desk flex h-screen flex-col items-center justify-center gap-3">
+        <span className="zk-display text-2xl" style={{ color: 'var(--zk-dim)' }}>
+          CARREGANDO
+        </span>
+        <span className="zk-caret" />
       </div>
     );
   }

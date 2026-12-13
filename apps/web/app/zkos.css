@@ -1402,3 +1402,92 @@
   font-size: inherit;
   padding: 0 4px;
 }
+
+/* ── Exportação para PDF (change zkos-exportar-e-carregamento) ───────────────
+   A página /export/pdf é `.zk-root.zk-desk` (tela escura); cada zettel é uma
+   folha clara `.zk-paper`, que redefine os tokens do tema para tons de papel.
+   Assim `.zk-md`, a árvore de listas, tabelas e cifra funcionam sem regra
+   duplicada: só a paleta muda por escopo. As cores da árvore são as do ciclo
+   do git, escurecidas para ler no branco. */
+.zk-export-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  background: var(--zk-bg-panel);
+  border-bottom: 1.5px solid var(--zk-line-strong);
+}
+.zk-export-status {
+  color: var(--zk-dim);
+  font-size: 20px;
+}
+
+.zk-paper {
+  --zk-bg: #ffffff;
+  --zk-bg-panel: #f1f3f5;
+  --zk-bg-inset: #f6f7f8;
+  --zk-line: #c9ced3;
+  --zk-line-strong: #9aa3ab;
+  --zk-text: #111111;
+  --zk-dim: #555555;
+  --zk-cyan: #00838f;
+  --zk-magenta: #ad1457;
+  --zk-pink: #ad1457;
+  --zk-amber: #a66b00;
+  --zk-green: #2e7d32;
+  --zk-black: #ffffff;
+  --zk-accent: #00838f;
+  --zk-tree-0: #c62828;
+  --zk-tree-1: #2e7d32;
+  --zk-tree-2: #a66b00;
+  --zk-tree-3: #1565c0;
+  --zk-tree-4: #8e24aa;
+  --zk-tree-5: #00838f;
+  background: var(--zk-bg);
+  color: var(--zk-text);
+  padding: 40px 48px;
+  box-shadow: 10px 10px 0 rgba(0, 0, 0, 0.65);
+}
+.zk-paper-title {
+  margin: 0 0 4px;
+  font-size: 40px;
+  line-height: 1.1;
+  font-weight: 400;
+  color: var(--zk-text);
+}
+.zk-paper-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 16px;
+  font-size: 18px;
+  color: var(--zk-dim);
+}
+/* O MarkdownRenderer traz utilitários zinc com variante `dark:`; com o sistema em
+   tema escuro eles pintariam texto claro e fundos escuros no papel. Aqui viram os
+   tokens do papel (classe + atributo vence o utilitário). */
+.zk-paper [class*='text-zinc'] {
+  color: var(--zk-text);
+}
+.zk-paper [class*='bg-zinc'] {
+  background-color: var(--zk-bg-inset);
+}
+.zk-paper [class*='border-zinc'] {
+  border-color: var(--zk-line);
+}
+/* Cores do hljs no escuro (globals.css) são para fundo escuro: no papel, texto. */
+@media (prefers-color-scheme: dark) {
+  .zk-paper .zk-md [class*='hljs'] {
+    color: inherit;
+  }
+}
+@media (max-width: 640px) {
+  .zk-paper {
+    padding: 24px 16px;
+  }
+}

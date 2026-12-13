@@ -75,9 +75,12 @@ function ExportPdfContent() {
   }, [selected.length, bodies]);
 
   return (
-    <div className="min-h-screen bg-white text-zinc-900">
-      <div className="no-print sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-zinc-200 bg-zinc-50 px-4 py-3">
-        <div className="text-sm text-zinc-600">
+    // Tela no tema ZK//OS; cada zettel numa folha clara `.zk-paper` (zkos.css), que
+    // redefine os tokens para tons de papel. `--zk-read-scale` não existe nesta rota
+    // (só o Levels a escreve), então o corpo sai na escala 1.
+    <div className="zk-root zk-desk min-h-screen">
+      <div className="zk-export-bar no-print">
+        <div className="zk-export-status">
           {printed
             ? 'Escolha "Salvar como PDF" na janela de impressão.'
             : !bodies
@@ -85,42 +88,34 @@ function ExportPdfContent() {
             : `Preparando PDF… ${pendingCount} diagrama${pendingCount === 1 ? '' : 's'} renderizando`}
         </div>
         <div className="flex items-center gap-3">
-          <button
-            onClick={doPrint}
-            className="rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
-          >
-            Imprimir agora
+          <button type="button" onClick={doPrint} className="zk-btn-hot">
+            IMPRIMIR AGORA
           </button>
-          <button
-            onClick={() => offlineRouter.push('/')}
-            className="text-sm text-zinc-500 hover:text-zinc-800"
-          >
-            Voltar
+          <button type="button" onClick={() => offlineRouter.push('/')} className="zk-btn">
+            VOLTAR
           </button>
         </div>
       </div>
 
-      <div className="mx-auto max-w-3xl px-6 py-8">
+      <div className="zk-export-pages mx-auto max-w-3xl px-4 py-8">
         {selected.length === 0 && (
-          <p className="text-zinc-500">Nenhum zettel encontrado para exportar.</p>
+          <p className="zk-export-status">Nenhum zettel encontrado para exportar.</p>
         )}
         {selected.map((zettel, idx) => (
           <article
             key={zettel.id}
             style={idx < selected.length - 1 ? { breakAfter: 'page' } : undefined}
-            className="pb-8"
+            className="zk-paper mb-8"
           >
-            <h1 className="mb-1 text-3xl font-extrabold">{zettel.title}</h1>
-            <div className="mb-4 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
-              {zettel.tags.map((tag) => (
-                <span key={tag} className="rounded-full bg-zinc-100 px-2 py-0.5">
-                  #{tag}
-                </span>
-              ))}
+            <h1 className="zk-paper-title">{zettel.title}</h1>
+            <div className="zk-paper-meta">
+              {zettel.tags.length > 0 && <span>{zettel.tags.map((tag) => `#${tag}`).join(' ')}</span>}
               <span>Criado em {formatDate(zettel.createdAt)}</span>
               <span>· Atualizado em {formatDate(zettel.updatedAt)}</span>
             </div>
-            <MarkdownRenderer body={bodies?.get(zettel.id) ?? ''} onLinkPress={() => {}} disableWikiLinks />
+            <div className="zk-md">
+              <MarkdownRenderer body={bodies?.get(zettel.id) ?? ''} onLinkPress={() => {}} disableWikiLinks />
+            </div>
           </article>
         ))}
       </div>

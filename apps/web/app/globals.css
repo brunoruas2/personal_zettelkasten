@@ -289,4 +289,45 @@ select {
   svg {
     max-width: 100% !important;
   }
+
+  /* /export/pdf (change zkos-exportar-e-carregamento): tela ZK//OS some, folha vira
+     a página inteira, sem grade, sombra nem margem de tela. */
+  .zk-root,
+  .zk-desk {
+    background-image: none !important;
+  }
+  .zk-export-pages {
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .zk-paper {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  /* Árvore de listas no papel: a regra `*` acima apagaria as cores (bordas #ccc,
+     fundo transparente). Aqui elas voltam, e `print-color-adjust: exact` faz trilhas
+     e bolinhas cheias saírem mesmo com "Gráficos de fundo" desligado. */
+  .zk-paper [data-zk-tree] li,
+  .zk-paper [data-zk-tree] li::before,
+  .zk-paper [data-zk-tree] li::after,
+  .zk-paper [data-zk-tree] [data-zk-tree-row]::before,
+  .zk-paper [data-zk-tree] [data-zk-tree-row]::after {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .zk-paper [data-zk-tree] li::after,
+  .zk-paper [data-zk-tree] li li::before {
+    border-color: var(--zk-tree-c) !important;
+  }
+  .zk-paper [data-zk-tree] li[data-zk-tree-parent]::after {
+    background-color: var(--zk-tree-c) !important;
+  }
+  .zk-paper [data-zk-tree] li[data-zk-tree-parent] > [data-zk-tree-row]::after {
+    background-color: var(--zk-tree-next) !important;
+  }
+  .zk-paper [data-zk-tree] [data-zk-tree-row][data-zk-tree-n]::before {
+    color: var(--zk-tree-c) !important;
+  }
 }
