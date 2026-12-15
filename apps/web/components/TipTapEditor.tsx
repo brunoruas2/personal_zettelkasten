@@ -14,6 +14,7 @@ import ReactDOM from 'react-dom';
 import { useEditor, EditorContent, type Editor, ReactNodeViewRenderer, NodeViewWrapper, NodeViewContent } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import { Extension } from '@tiptap/core';
+import { ListEnter } from '../lib/listEnter';
 import StarterKit from '@tiptap/starter-kit';
 import CodeBlockExtension from '@tiptap/extension-code-block';
 import Placeholder from '@tiptap/extension-placeholder';
@@ -1401,6 +1402,7 @@ export const TipTapEditor = forwardRef<TipTapEditorHandle, Props>(
         TaskItem.configure({ nested: true, HTMLAttributes: { 'data-type': 'taskItem' } }),
         TaskListTightFix,
         ListKeymap,
+        ListEnter,
         LeadingNodeEscape,
         HeadingBackspace,
         // allowBase64 desligado de propósito: bytes inline no body multiplicariam

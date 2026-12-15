@@ -1400,6 +1400,45 @@
   padding: 0 4px;
 }
 
+/* ── Item de tarefa (change tarefa-visual-zkos) ──────────────────────────────
+   Checkbox no vocabulário do ZK//OS: caixa reta, borda --zk-line-strong, marcado
+   em verde com check, hover ciano. Mesma caixa na leitura (`.zk-md`, span
+   `data-zk-task`) e na edição (`.zk-edit`, input nativo sem aparência). O tamanho
+   segue --zk-read-scale; nada fora do ZK//OS é tocado. */
+.zk-md [data-zk-task],
+.zk-edit .ProseMirror li[data-type="taskItem"] > label input[type="checkbox"] {
+  box-sizing: border-box;
+  width: calc(14px * var(--zk-read-scale, 1));
+  height: calc(14px * var(--zk-read-scale, 1));
+  margin: 0;
+  border: 1px solid var(--zk-line-strong);
+  border-radius: 0;
+  background-color: transparent;
+  color: var(--zk-bg);
+}
+.zk-edit .ProseMirror li[data-type="taskItem"] > label input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 80% 80%;
+}
+.zk-md [data-zk-task="done"],
+.zk-edit .ProseMirror li[data-type="taskItem"] > label input[type="checkbox"]:checked {
+  border-color: var(--zk-green);
+  background-color: var(--zk-green);
+}
+.zk-edit .ProseMirror li[data-type="taskItem"] > label input[type="checkbox"]:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 8' fill='none' stroke='%2305070d' stroke-width='1.8'%3E%3Cpolyline points='1,4 3.5,6.5 9,1'/%3E%3C/svg%3E");
+}
+.zk-edit .ProseMirror li[data-type="taskItem"] > label input[type="checkbox"]:hover:not(:checked) {
+  border-color: var(--zk-cyan);
+}
+/* Vão curto entre a caixa e o texto: o cursor do item vazio fica colado. */
+.zk-edit .ProseMirror li[data-type="taskItem"] { gap: 0.4rem; }
+.zk-edit .ProseMirror li[data-type="taskItem"] > label { height: 1lh; }
+
 /* ── Exportação para PDF (change zkos-exportar-e-carregamento) ───────────────
    A página /export/pdf é `.zk-root.zk-desk` (tela escura); cada zettel é uma
    folha clara `.zk-paper`, que redefine os tokens do tema para tons de papel.
