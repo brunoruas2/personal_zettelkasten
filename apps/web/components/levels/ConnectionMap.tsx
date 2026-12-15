@@ -8,9 +8,14 @@ import { DEFAULT_ACCENT, useLevelsEnv } from './LevelsContext';
 import { useReadingScale, zkFont } from '../../lib/readingFontSize';
 import { allSlice, boundsOf, clampScale, computeSlice, fitView, type View } from './mapSlice';
 import { useAgentActivityStore } from '../../store/useAgentActivityStore';
+import { descendantChain } from '@zettelkasten/core';
 
 const HOT = '#ff2bd6';
-const ACTIVE = '#ffb000';
+const CHAIN = '#19f2ff';
+/** Fora da cadeia durante o hover: apagado, sem brilho. */
+const DIM_ALPHA = 0.16;
+/** Teto de rótulos forçados da cadeia (mais próximos do cursor primeiro). */
+const CHAIN_LABEL_MAX = 80;
 const DIM_EDGE = 'rgba(130,190,215,0.38)';
 const DRAG_PX = 4;
 /** Acima disso, sem brilho por bolinha (shadowBlur é caro em canvas 2D). */
@@ -38,7 +43,6 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
   const { data, isMobile } = useLevelsEnv();
   const focusId = useLevelsStore((s) => s.focusId);
   const consulted = useLevelsStore((s) => s.consulted);
-  const activeId = useLevelsStore((s) => s.activeId);
   const rules = useZettelStore((s) => s.graphNodeColors);
 
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -46,6 +50,8 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
   const sizeRef = useRef({ w: 0, h: 0 });
   const viewRef = useRef<View>({ cx: 0, cy: 0, scale: 0.2 });
   const hoverRef = useRef(-1);
+  /** Cadeia de filhos do nó sob o mouse; null = sem hover (desenho normal). */
+  const chainRef = useRef<{ nodes: Set<number>; edges: [number, number][]; order: number[] } | null>(null);
   const pulseRef = useRef(-1);
   /** Nós que o agente acabou de mexer (tempo real): anel extra. */
   const agentRef = useRef<Set<number>>(new Set());
@@ -61,7 +67,6 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
   const [sel, setSel] = useState(0);
 
   const focusIdx = focusId ? data.indexById.get(focusId) : undefined;
-  const activeIdx = activeId ? data.indexById.get(activeId) : undefined;
 
   const seeds = useMemo(() => {
     const s: number[] = [];
@@ -76,15 +81,6 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
   const slice = useMemo(() => allSlice(data), [data]);
   // Vizinhança do foco: só enquadra a câmera (botão FOCO).
   const focusSlice = useMemo(() => computeSlice(data, seeds), [data, seeds]);
-
-  const consultedSet = useMemo(() => {
-    const s = new Set<number>();
-    for (const id of consulted) {
-      const i = data.indexById.get(id);
-      if (i !== undefined) s.add(i);
-    }
-    return s;
-  }, [data, consulted]);
 
   // Nome de cada cluster = título do zettel-raiz da regra de cor; fica no centro das bolinhas da cor.
   const clusters = useMemo<Cluster[]>(() => {
@@ -124,25 +120,24 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
 
   const edges = useMemo(() => {
     const normal: [number, number][] = [];
-    const hot: [number, number][] = [];
     for (const i of slice.list) {
       for (const j of data.adjacency[i]) {
         if (j <= i || !slice.mask[j]) continue;
-        (i === focusIdx || j === focusIdx ? hot : normal).push([i, j]);
+        normal.push([i, j]);
       }
     }
-    return { normal, hot };
+    return { normal };
+  }, [data, slice]);
+
+  // Rótulos: foco e os mais ligados (a colisão é resolvida ao desenhar).
+  const labelOrder = useMemo(() => {
+    const first = focusIdx !== undefined && slice.mask[focusIdx] ? [focusIdx] : [];
+    const others = [...slice.list].sort((a, b) => data.degree[b] - data.degree[a]).filter((i) => !first.includes(i));
+    return { first, others };
   }, [data, slice, focusIdx]);
 
-  // Rótulos: foco, consultados e os mais ligados (a colisão é resolvida ao desenhar).
-  const labelOrder = useMemo(() => {
-    const first = [...(focusIdx !== undefined ? [focusIdx] : []), ...consultedSet].filter((i) => slice.mask[i]);
-    const others = [...slice.list].sort((a, b) => data.degree[b] - data.degree[a]).filter((i) => !first.includes(i));
-    return { first: [...new Set(first)], others };
-  }, [data, slice, focusIdx, consultedSet]);
-
-  const stateRef = useRef({ data, slice, focusSlice, edges, clusters, labelOrder, focusIdx, activeIdx, consultedSet, isMobile });
-  stateRef.current = { data, slice, focusSlice, edges, clusters, labelOrder, focusIdx, activeIdx, consultedSet, isMobile };
+  const stateRef = useRef({ data, slice, focusSlice, edges, clusters, labelOrder, focusIdx, isMobile });
+  stateRef.current = { data, slice, focusSlice, edges, clusters, labelOrder, focusIdx, isMobile };
 
   const draw = useCallback(() => {
     rafRef.current = 0;
@@ -154,7 +149,9 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
     const dpr = window.devicePixelRatio || 1;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    const { data: d, slice: sl, edges: ed, clusters: cl, labelOrder: lo, focusIdx: fi, activeIdx: ai, consultedSet: cs } = stateRef.current;
+    const { data: d, slice: sl, edges: ed, clusters: cl, labelOrder: lo, focusIdx: fi } = stateRef.current;
+    const chain = chainRef.current;
+    const dimmed = (i: number) => chain !== null && !chain.nodes.has(i);
     const v = viewRef.current;
     const px = (x: number) => (x - v.cx) * v.scale + w / 2;
     const py = (y: number) => (y - v.cy) * v.scale + h / 2;
@@ -168,7 +165,7 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
       const y = py(d.ys[i]);
       if (!inView(x, y, 140)) continue;
       const g = ctx.createRadialGradient(x, y, 0, x, y, 120);
-      g.addColorStop(0, hexAlpha(col, 0.22));
+      g.addColorStop(0, hexAlpha(col, dimmed(i) ? 0.04 : 0.22));
       g.addColorStop(1, hexAlpha(col, 0));
       ctx.fillStyle = g;
       ctx.beginPath();
@@ -176,9 +173,11 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
       ctx.fill();
     }
 
-    // Linhas: discretas, depois as do foco em destaque.
+    // Linhas discretas (apagadas durante o hover) e, por cima, as da cadeia.
     ctx.lineCap = 'round';
+    ctx.save();
     ctx.strokeStyle = DIM_EDGE;
+    ctx.globalAlpha = chain ? DIM_ALPHA : 1;
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     for (const [a, b] of ed.normal) {
@@ -186,18 +185,21 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
       ctx.lineTo(px(d.xs[b]), py(d.ys[b]));
     }
     ctx.stroke();
-    ctx.save();
-    ctx.strokeStyle = HOT;
-    ctx.shadowColor = HOT;
-    ctx.shadowBlur = 8;
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    for (const [a, b] of ed.hot) {
-      ctx.moveTo(px(d.xs[a]), py(d.ys[a]));
-      ctx.lineTo(px(d.xs[b]), py(d.ys[b]));
-    }
-    ctx.stroke();
     ctx.restore();
+    if (chain) {
+      ctx.save();
+      ctx.strokeStyle = CHAIN;
+      ctx.shadowColor = CHAIN;
+      ctx.shadowBlur = 8;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      for (const [a, b] of chain.edges) {
+        ctx.moveTo(px(d.xs[a]), py(d.ys[a]));
+        ctx.lineTo(px(d.xs[b]), py(d.ys[b]));
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Bolinhas.
     const glow = sl.list.length <= GLOW_MAX;
@@ -208,8 +210,10 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
       const col = d.nebula[i] ?? DEFAULT_ACCENT;
       const isFocus = i === fi;
       const r = isFocus ? 11 : 5 + Math.min(d.degree[i], 10) * 0.7;
+      const faded = dimmed(i);
       ctx.save();
-      if (glow || isFocus) {
+      if (faded) ctx.globalAlpha = DIM_ALPHA;
+      else if (glow || isFocus || chain) {
         ctx.shadowColor = col;
         ctx.shadowBlur = isFocus ? 18 : 10;
       }
@@ -218,10 +222,14 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+      ctx.save();
+      if (faded) ctx.globalAlpha = DIM_ALPHA;
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
       ctx.arc(x, y, Math.max(1.5, r * 0.32), 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+      if (faded) continue;
       const ring = (color: string, extra: number, width: number) => {
         ctx.strokeStyle = color;
         ctx.lineWidth = width;
@@ -229,10 +237,8 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
         ctx.arc(x, y, r + extra, 0, Math.PI * 2);
         ctx.stroke();
       };
-      if (cs.has(i)) ring('#ffffff', 3, 1.5);
-      if (i === ai) ring(ACTIVE, 6, 2);
       if (isFocus) ring(HOT, 4, 2.5);
-      if (i === hoverRef.current) ring('#cfe9ee', 9, 1);
+      if (i === hoverRef.current) ring(CHAIN, 9, 1.5);
       if (i === pulseRef.current) ring('#ffffff', 12, 2);
       if (agentRef.current.has(i)) ring(AGENT_RING, 15, 2.5);
     }
@@ -249,7 +255,7 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
       ctx.shadowColor = c.color;
       ctx.shadowBlur = 10;
       ctx.fillStyle = c.color;
-      ctx.globalAlpha = 0.85;
+      ctx.globalAlpha = chain ? 0.2 : 0.85;
       ctx.fillText(`// ${c.title.toUpperCase()}`, x, y);
       ctx.restore();
     }
@@ -269,12 +275,18 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
       const box = { x: x - tw / 2, y: y + 14 * k, w: tw, h: 16 * k };
       if (!force && placed.some((p) => box.x < p.x + p.w && box.x + box.w > p.x && box.y < p.y + p.h && box.y + box.h > p.y)) return;
       placed.push(box);
-      ctx.fillStyle = isFocus ? '#ff7be9' : '#cfe9ee';
+      ctx.fillStyle = isFocus ? '#ff7be9' : chain ? '#ffffff' : '#cfe9ee';
       ctx.shadowColor = '#04060b';
       ctx.shadowBlur = 4;
       ctx.fillText(text.length > 22 ? `${text.slice(0, 21)}…` : text, x, y + 28 * k);
       ctx.shadowBlur = 0;
     };
+    if (chain) {
+      // Hover: só os nomes da cadeia, forçados (sem colisão), o nó sob o cursor primeiro.
+      for (const i of chain.order) tryLabel(i, true);
+      ctx.textAlign = 'start';
+      return;
+    }
     for (const i of lo.first) tryLabel(i, true);
     let shown = 0;
     if (v.scale >= 0.06) {
@@ -285,7 +297,6 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
         if (placed.length > before) shown++;
       }
     }
-    if (hoverRef.current >= 0 && !lo.first.includes(hoverRef.current)) tryLabel(hoverRef.current, true);
     ctx.textAlign = 'start';
   }, []);
 
@@ -346,8 +357,11 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
   }, [schedule]);
 
   useEffect(() => {
+    // Dados novos: os índices da cadeia em hover podem não valer mais.
+    hoverRef.current = -1;
+    chainRef.current = null;
     schedule();
-  }, [data, slice, focusSlice, edges, clusters, labelOrder, focusIdx, activeIdx, consultedSet, schedule]);
+  }, [data, slice, focusSlice, edges, clusters, labelOrder, focusIdx, schedule]);
 
   const zoomAt = useCallback(
     (factor: number, ax: number, ay: number) => {
@@ -429,6 +443,15 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
     return best;
   }, []);
 
+  // Cadeia de filhos (links comuns, sem [[^pai]]) a partir do nó sob o mouse; calculada só ao trocar de nó.
+  const buildChain = useCallback((start: number) => {
+    const { data: d } = stateRef.current;
+    const r = descendantChain(d.children, start);
+    const near = (i: number) => (d.xs[i] - d.xs[start]) ** 2 + (d.ys[i] - d.ys[start]) ** 2;
+    const order = [...r.nodes].sort((a, b) => (a === start ? -1 : b === start ? 1 : near(a) - near(b))).slice(0, CHAIN_LABEL_MAX);
+    return { nodes: new Set(r.nodes), edges: r.edges, order };
+  }, []);
+
   const dragRef = useRef<{ x: number; y: number; moved: boolean; id: number } | null>(null);
   // Ponteiros ativos (pinça com 2 dedos); `pinchRef` vale até o último dedo sair.
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
@@ -501,6 +524,7 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
             const i = hitAt(p.x, p.y);
             if (i !== hoverRef.current) {
               hoverRef.current = i;
+              chainRef.current = i >= 0 ? buildChain(i) : null;
               (e.currentTarget as HTMLElement).style.cursor = i >= 0 ? 'pointer' : 'grab';
               schedule();
             }
@@ -528,6 +552,7 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
         onPointerLeave={() => {
           if (hoverRef.current !== -1) {
             hoverRef.current = -1;
+            chainRef.current = null;
             schedule();
           }
         }}

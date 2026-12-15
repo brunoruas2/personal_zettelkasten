@@ -43,6 +43,8 @@ export interface MapData {
   /** Raiz de cluster (regra de cor) — rótulo sempre que couber. */
   isRoot: Uint8Array;
   adjacency: number[][];
+  /** Filhos (direcionado: quem cita → citado), só links comuns; `[[^pai]]` fica de fora. */
+  children: number[][];
   /** Índices em ordem de importância para os rótulos. */
   labelOrder: number[];
   grid: MapGrid;
@@ -102,10 +104,12 @@ function build(
   const degree = new Int32Array(count);
   const adjSets: Set<number>[] = Array.from({ length: count }, () => new Set<number>());
   const edges: { source: string; target: string }[] = [];
+  const childSets: Set<number>[] = Array.from({ length: count }, () => new Set<number>());
   for (const l of links) {
     const a = indexById.get(l.sourceId);
     const b = indexById.get(l.targetId);
     if (a === undefined || b === undefined || a === b) continue;
+    if (l.type !== 'parent-ref') childSets[a].add(b);
     edges.push({ source: l.sourceId, target: l.targetId });
     if (!adjSets[a].has(b)) {
       adjSets[a].add(b);
@@ -113,6 +117,7 @@ function build(
     }
   }
   const adjacency = adjSets.map((s) => [...s]);
+  const children = childSets.map((s) => [...s]);
   for (let i = 0; i < count; i++) degree[i] = adjacency[i].length;
 
   const brand = readBrandLight();
@@ -160,6 +165,7 @@ function build(
     nebula,
     isRoot,
     adjacency,
+    children,
     labelOrder,
     grid: new MapGrid(xs, ys, count),
     cellNebulas,
