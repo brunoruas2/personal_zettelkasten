@@ -1437,7 +1437,8 @@
 }
 /* Vão curto entre a caixa e o texto: o cursor do item vazio fica colado. */
 .zk-edit .ProseMirror li[data-type="taskItem"] { gap: 0.4rem; }
-.zk-edit .ProseMirror li[data-type="taskItem"] > label { height: 1lh; }
+/* Altura = entrelinha do <p> (1.625), não a do li (1.5): centra a caixa na linha do cursor. */
+.zk-edit .ProseMirror li[data-type="taskItem"] > label { height: 1.625em; }
 
 /* ── Exportação para PDF (change zkos-exportar-e-carregamento) ───────────────
    A página /export/pdf é `.zk-root.zk-desk` (tela escura); cada zettel é uma
