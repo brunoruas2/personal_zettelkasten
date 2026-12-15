@@ -40,4 +40,25 @@ describe('descendantChain', () => {
     expect(r.nodes).toHaveLength(4);
     expect(r.edges).toHaveLength(4);
   });
+
+  it('limita a 2 níveis por padrão (sem a aresta C→D)', () => {
+    // 0 → 1 → 2 → 3
+    const r = descendantChain([[1], [2], [3], []], 0);
+    expect(r.nodes).toEqual([0, 1, 2]);
+    expect(r.edges).toEqual([[0, 1], [1, 2]]);
+  });
+
+  it('maxDepth explícito: 0, 1 e valor grande', () => {
+    const chain = [[1], [2], [3], []];
+    expect(descendantChain(chain, 0, 0)).toEqual({ nodes: [0], edges: [] });
+    expect(descendantChain(chain, 0, 1)).toEqual({ nodes: [0, 1], edges: [[0, 1]] });
+    expect(descendantChain(chain, 0, 99).nodes).toEqual([0, 1, 2, 3]);
+  });
+
+  it('ciclo longo não alcança nós além de 2 níveis', () => {
+    // anel de 10 nós: i → i+1
+    const ring = Array.from({ length: 10 }, (_, i) => [(i + 1) % 10]);
+    const r = descendantChain(ring, 0);
+    expect(r.nodes).toEqual([0, 1, 2]);
+  });
 });

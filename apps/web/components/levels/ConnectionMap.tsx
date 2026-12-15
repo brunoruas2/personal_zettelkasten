@@ -443,7 +443,7 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
     return best;
   }, []);
 
-  // Cadeia de filhos (links comuns, sem [[^pai]]) a partir do nó sob o mouse; calculada só ao trocar de nó.
+  // Cadeia de filhos (links comuns, sem [[^pai]]) a partir do nó sob o mouse, até 2 níveis (padrão de descendantChain); calculada só ao trocar de nó.
   const buildChain = useCallback((start: number) => {
     const { data: d } = stateRef.current;
     const r = descendantChain(d.children, start);
