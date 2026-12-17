@@ -38,7 +38,6 @@ var snapshotTables = []snapshotTable{
 	{"image_refs", "zettel_id IN (SELECT id FROM src.zettels WHERE user_id = ?)"},
 	{"drawings", "user_id = ?"},
 	{"drawing_refs", "user_id = ?"},
-	{"positions", "user_id = ?"},
 	{"zettel_types", "user_id = ?"},
 	{"zettel_type_assignments", "user_id = ?"},
 }

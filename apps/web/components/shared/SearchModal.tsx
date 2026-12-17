@@ -17,7 +17,6 @@ const RECENT_LIMIT = 60;
 
 export interface SearchFilters {
   tags?: string[];
-  unplacedOnly?: boolean;
   /** Tipo do filtro (id). */
   typeId?: string;
   /** Nível do filtro: chave, '' = sem nível, ausente = qualquer. */
@@ -27,7 +26,7 @@ export interface SearchFilters {
 type Sort = 'relevance' | 'recent';
 
 /**
- * Busca da galáxia, em modal. Mesma cadeia de busca do app (`searchZettels`);
+ * Busca do app, em modal. Mesma cadeia de busca do app (`searchZettels`);
  * filtros e ordenação são aplicados no cliente sobre o resultado. A prévia
  * carrega o corpo de um zettel por vez, com espera na troca de seleção — segurar
  * ↓ não carrega um corpo por tecla.
@@ -35,7 +34,6 @@ type Sort = 'relevance' | 'recent';
 export function SearchModal({
   initial,
   canFly,
-  isUnplaced,
   onClose,
   onFly,
   onOpen,
@@ -45,11 +43,10 @@ export function SearchModal({
 }: {
   initial: SearchFilters;
   canFly: (id: string) => boolean;
-  isUnplaced: (id: string) => boolean;
   onClose: () => void;
   onFly: (id: string) => void;
   onOpen: (id: string) => void;
-  /** Tag da prévia: fecha a busca e liga o filtro de tag da galáxia. */
+  /** Tag da prévia: fecha a busca e liga o filtro de tag. */
   onTag?: (tag: string) => void;
   /** Relacionados do zettel da prévia (tags, 2º grau, proximidade). */
   relatedOf?: (id: string) => RelatedItem[];
@@ -67,7 +64,6 @@ export function SearchModal({
   const [tags, setTags] = useState<string[]>(initial.tags ?? []);
   const [orphansOnly, setOrphansOnly] = useState(false);
   const [inboxOnly, setInboxOnly] = useState(false);
-  const [unplacedOnly, setUnplacedOnly] = useState(initial.unplacedOnly ?? false);
   const [includeHidden, setIncludeHidden] = useState(false);
   const [sort, setSort] = useState<Sort>('recent');
   const [typeId, setTypeId] = useState(initial.typeId ?? '');
@@ -162,14 +158,13 @@ export function SearchModal({
   const results = useMemo(() => {
     // Sem filtro de texto mas com filtro de tag/avulso/sem lugar: parte da base
     // inteira, não só dos recentes.
-    const filtering = tags.length > 0 || orphansOnly || unplacedOnly || inboxOnly || !!typeId;
+    const filtering = tags.length > 0 || orphansOnly || inboxOnly || !!typeId;
     let list = found ?? (filtering ? zettels : recents);
     list = list.filter((z) => {
       if (!includeHidden && isHidden(z)) return false;
       if (tags.length && !tags.every((t) => z.tags.includes(t))) return false;
       if (inboxOnly && !z.tags.includes('inbox')) return false;
       if (orphansOnly && (neighbors.get(z.id)?.size ?? 0) > 0) return false;
-      if (unplacedOnly && !isUnplaced(z.id)) return false;
       if (typeId) {
         const a = assignments.get(z.id);
         if (!a || a.typeId !== typeId) return false;
@@ -180,7 +175,7 @@ export function SearchModal({
     if (sort === 'recent' || (!found && filtering)) list = [...list].sort((a, b) => b.updatedAt - a.updatedAt);
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [found, zettels, recents, tags, orphansOnly, inboxOnly, unplacedOnly, includeHidden, sort, neighbors, excluded, typeId, levelKey, assignments]);
+  }, [found, zettels, recents, tags, orphansOnly, inboxOnly, includeHidden, sort, neighbors, excluded, typeId, levelKey, assignments]);
 
   useEffect(() => setSelected(0), [results]);
 
@@ -319,11 +314,6 @@ export function SearchModal({
         <button type="button" className={chip(inboxOnly)} onClick={() => setInboxOnly((v) => !v)}>
           Inbox
         </button>
-        {unplacedOnly && (
-          <button type="button" className={chip(true)} onClick={() => setUnplacedOnly(false)}>
-            Sem lugar ×
-          </button>
-        )}
         <button type="button" className={chip(includeHidden)} onClick={() => setIncludeHidden((v) => !v)}>
           Incluir ocultos
         </button>
@@ -344,7 +334,6 @@ export function SearchModal({
             results.map((z, idx) => {
               const degree = neighbors.get(z.id)?.size ?? 0;
               const hidden = isHidden(z);
-              const unplaced = !hidden && isUnplaced(z.id);
               const ti = typeInfoOf({ typeById, assignments }, z.id);
               return (
                 <button
@@ -360,7 +349,6 @@ export function SearchModal({
                   <div className="flex items-center gap-2">
                     <span className="truncate font-newsreader text-[15px] text-[#e6e9f0]">{z.title || 'Sem título'}</span>
                     {degree === 0 && <Badge>avulso</Badge>}
-                    {unplaced && <Badge tone="amber">sem lugar</Badge>}
                     {hidden && <Badge>oculto</Badge>}
                     {ti && (
                       <Badge>
@@ -400,7 +388,7 @@ export function SearchModal({
         <span>↑↓ navegar</span>
         <span>↵ voar até</span>
         <span>Ctrl ↵ focar</span>
-        <span>Esc voltar à galáxia</span>
+        <span>Esc fechar</span>
         <button type="button" onClick={onClose} className="ml-auto hover:text-[#c9cfdb]">Fechar</button>
       </div>
     </div>

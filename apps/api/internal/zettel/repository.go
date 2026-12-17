@@ -121,9 +121,6 @@ func (r *Repository) Delete(userID, id string, now int64) error {
 	}
 	// A vaga na galáxia é liberada junto; o cliente apaga a sua ao receber o
 	// zettel deletado pelo pull.
-	if _, err := tx.Exec(`DELETE FROM positions WHERE user_id=? AND zettel_id=?`, userID, id); err != nil {
-		return err
-	}
 	return tx.Commit()
 }
 

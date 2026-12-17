@@ -28,7 +28,6 @@
     "@zettelkasten/core": "workspace:*",
     "@zettelkasten/db-web": "workspace:*",
     "abcjs": "^6.6.2",
-    "d3-force": "^3.0.0",
     "highlight.js": "^11.11.1",
     "next": "^15.3.1",
     "perfect-freehand": "^1.2.3",
@@ -40,7 +39,6 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.59.1",
-    "@types/d3-force": "^3.0.10",
     "@types/node": "^20.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",

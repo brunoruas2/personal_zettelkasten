@@ -1,6 +1,6 @@
 // Package types guarda os tipos de zettel (cadastrados pelo usuário) e a
 // atribuição de tipo e nível a cada zettel. Tabelas próprias, no molde de
-// positions: mudar um nível nunca toca na linha do zettel.
+// as atribuições: mudar um nível nunca toca na linha do zettel.
 package types
 
 import (

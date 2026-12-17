@@ -16,7 +16,9 @@ const CHAIN = '#19f2ff';
 const DIM_ALPHA = 0.16;
 /** Teto de rótulos forçados da cadeia (mais próximos do cursor primeiro). */
 const CHAIN_LABEL_MAX = 80;
-const DIM_EDGE = 'rgba(130,190,215,0.38)';
+const TREE_EDGE = 'rgba(130,190,215,0.42)';
+/** Ligações fora da árvore: visíveis de leve, acesas no hover. */
+const CROSS_EDGE = 'rgba(130,190,215,0.13)';
 const DRAG_PX = 4;
 /** Acima disso, sem brilho por bolinha (shadowBlur é caro em canvas 2D). */
 const GLOW_MAX = 400;
@@ -34,7 +36,7 @@ interface Cluster {
 
 /**
  * Nível 3 · Mapa: bolinhas, manchas de cluster e linhas (sem cards). Desenha
- * todos os zettels posicionados. Canvas 2D, redesenho sob demanda.
+ * todos os zettels visíveis. Canvas 2D, redesenho sob demanda.
  */
 /** Anel dos nós alterados agora pelo agente. */
 const AGENT_RING = '#7df9ff';
@@ -119,14 +121,15 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
   }, [query, data, slice]);
 
   const edges = useMemo(() => {
-    const normal: [number, number][] = [];
+    const tree: [number, number][] = [];
+    const cross: [number, number][] = [];
     for (const i of slice.list) {
       for (const j of data.adjacency[i]) {
         if (j <= i || !slice.mask[j]) continue;
-        normal.push([i, j]);
+        (data.parent[i] === j || data.parent[j] === i ? tree : cross).push([i, j]);
       }
     }
-    return { normal };
+    return { tree, cross };
   }, [data, slice]);
 
   // Rótulos: foco e os mais ligados (a colisão é resolvida ao desenhar).
@@ -173,18 +176,20 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
       ctx.fill();
     }
 
-    // Linhas discretas (apagadas durante o hover) e, por cima, as da cadeia.
+    // Linhas da árvore e cruzadas (apagadas durante o hover) e, por cima, as destacadas.
     ctx.lineCap = 'round';
     ctx.save();
-    ctx.strokeStyle = DIM_EDGE;
     ctx.globalAlpha = chain ? DIM_ALPHA : 1;
     ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    for (const [a, b] of ed.normal) {
-      ctx.moveTo(px(d.xs[a]), py(d.ys[a]));
-      ctx.lineTo(px(d.xs[b]), py(d.ys[b]));
+    for (const [list, style] of [[ed.cross, CROSS_EDGE], [ed.tree, TREE_EDGE]] as const) {
+      ctx.strokeStyle = style;
+      ctx.beginPath();
+      for (const [a, b] of list) {
+        ctx.moveTo(px(d.xs[a]), py(d.ys[a]));
+        ctx.lineTo(px(d.xs[b]), py(d.ys[b]));
+      }
+      ctx.stroke();
     }
-    ctx.stroke();
     ctx.restore();
     if (chain) {
       ctx.save();
@@ -443,13 +448,26 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
     return best;
   }, []);
 
-  // Cadeia de filhos (links comuns, sem [[^pai]]) a partir do nó sob o mouse, até 2 níveis (padrão de descendantChain); calculada só ao trocar de nó.
+  // Destaque do nó sob o mouse: filhos até 2 níveis (links comuns), caminho até a raiz e cruzadas; calculado só ao trocar de nó.
   const buildChain = useCallback((start: number) => {
     const { data: d } = stateRef.current;
     const r = descendantChain(d.children, start);
+    const nodes = new Set(r.nodes);
+    const edges: [number, number][] = [...r.edges];
+    // Caminho até a raiz da árvore.
+    for (let i = start; d.parent[i] >= 0; i = d.parent[i]) {
+      edges.push([i, d.parent[i]]);
+      nodes.add(d.parent[i]);
+    }
+    // Ligações cruzadas do próprio nó (inclui quem o cita).
+    for (const j of d.adjacency[start]) {
+      if (d.parent[start] === j || d.parent[j] === start) continue;
+      edges.push([start, j]);
+      nodes.add(j);
+    }
     const near = (i: number) => (d.xs[i] - d.xs[start]) ** 2 + (d.ys[i] - d.ys[start]) ** 2;
-    const order = [...r.nodes].sort((a, b) => (a === start ? -1 : b === start ? 1 : near(a) - near(b))).slice(0, CHAIN_LABEL_MAX);
-    return { nodes: new Set(r.nodes), edges: r.edges, order };
+    const order = [...nodes].sort((a, b) => (a === start ? -1 : b === start ? 1 : near(a) - near(b))).slice(0, CHAIN_LABEL_MAX);
+    return { nodes, edges, order };
   }, []);
 
   const dragRef = useRef<{ x: number; y: number; moved: boolean; id: number } | null>(null);
@@ -628,9 +646,8 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
       </div>
       <div className="zk-display pointer-events-none absolute bottom-2 left-3 text-[length:calc(19px*var(--zk-read-scale,1))] text-zk-dim">
         {data.count === 0
-          ? '> nenhum zettel posicionado ainda'
+          ? '> nenhum zettel ainda'
           : `> ${data.count} zettels · clique numa bolinha para abrir na mesa`}
-        {data.unplacedIds.length > 0 ? ` · ${data.unplacedIds.length} sem lugar` : ''}
       </div>
     </div>
   );

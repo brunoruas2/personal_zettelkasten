@@ -17,7 +17,6 @@ import (
 	"github.com/brunofullstack/zettelkasten/api/internal/db"
 	"github.com/brunofullstack/zettelkasten/api/internal/drawings"
 	"github.com/brunofullstack/zettelkasten/api/internal/portability"
-	"github.com/brunofullstack/zettelkasten/api/internal/positions"
 	"golang.org/x/crypto/bcrypt"
 	_ "modernc.org/sqlite"
 )
@@ -46,11 +45,6 @@ func (e *env) seedBoth(t *testing.T) {
 		if _, err := e.dRepo.Upsert(u.id, drawings.Drawing{
 			ID: "dr" + u.id, Scene: scene, SVG: svg, ByteLen: int64(len(scene) + len(svg)), CreatedAt: 1, UpdatedAt: 2,
 		}); err != nil {
-			t.Fatal(err)
-		}
-		var zid string
-		raw.QueryRow(`SELECT id FROM zettels WHERE user_id = ? AND deleted_at IS NULL LIMIT 1`, u.id).Scan(&zid)
-		if _, _, err := e.posRepo.Upsert(u.id, []positions.Entry{{ID: zid, X: 10, Y: 20, UpdatedAt: 3}}, positions.ModeLWW, 4); err != nil {
 			t.Fatal(err)
 		}
 		mustExec(t, raw, `INSERT INTO refresh_tokens (token, user_id, expires_at) VALUES (?, ?, 9)`, "rt"+u.id, u.id)
@@ -119,7 +113,6 @@ func TestSQLiteSnapshotHasOnlyOwnerData(t *testing.T) {
 		`SELECT COUNT(*) FROM images WHERE user_id != ?`,
 		`SELECT COUNT(*) FROM drawings WHERE user_id != ?`,
 		`SELECT COUNT(*) FROM drawing_refs WHERE user_id != ?`,
-		`SELECT COUNT(*) FROM positions WHERE user_id != ?`,
 		`SELECT COUNT(*) FROM links WHERE source_id NOT IN (SELECT id FROM zettels WHERE user_id = ?)`,
 		`SELECT COUNT(*) FROM image_refs WHERE zettel_id NOT IN (SELECT id FROM zettels WHERE user_id = ?)`,
 	} {
@@ -133,7 +126,7 @@ func TestSQLiteSnapshotHasOnlyOwnerData(t *testing.T) {
 		}
 	}
 
-	// Conteúdo do dono presente: tombstone, órfão, links, refs, posição.
+	// Conteúdo do dono presente: tombstone, órfão, links, refs.
 	checks := map[string]int{
 		`SELECT COUNT(*) FROM zettels`:                              3,
 		`SELECT COUNT(*) FROM zettels WHERE deleted_at IS NOT NULL`: 1,
@@ -141,7 +134,6 @@ func TestSQLiteSnapshotHasOnlyOwnerData(t *testing.T) {
 		`SELECT COUNT(*) FROM image_refs`:                           2,
 		`SELECT COUNT(*) FROM images WHERE orphaned_at = 5`:         1,
 		`SELECT COUNT(*) FROM drawing_refs`:                         2,
-		`SELECT COUNT(*) FROM positions`:                            1,
 	}
 	for q, want := range checks {
 		if n := count(t, snap, q); n != want {

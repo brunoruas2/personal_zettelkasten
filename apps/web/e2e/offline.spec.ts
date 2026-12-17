@@ -15,7 +15,7 @@
  *
  * The e2e/mock-api.mjs server handles Go API calls (port 3001) so that:
  *  - AuthProvider can authenticate (POST /api/auth/refresh)
- *  - SyncService can pull the test zettel (GET /api/zettels, /bodies, /positions)
+ *  - SyncService can pull the test zettel (GET /api/zettels, /bodies)
  *  - Service worker Workbox routes for /api/* get real 200 responses
  */
 
@@ -124,7 +124,7 @@ test.describe('Offline navigation', () => {
 
 test.describe('Full offline flow', () => {
   test('zettel card renders from IndexedDB when offline', async ({ page, context }) => {
-    // --- Online phase: authenticate, sync index, positions and bodies ---
+    // --- Online phase: authenticate, sync index and bodies ---
     await bypassMiddleware(context);
     await page.goto('/');
     await waitForSwController(page);
@@ -138,7 +138,7 @@ test.describe('Full offline flow', () => {
       { timeout: 30_000 },
     );
 
-    // Index, body and position in IndexedDB. Open without a version number —
+    // Index and body in IndexedDB. Open without a version number —
     // Dexie uses internal versioning.
     const stored = await page.evaluate(async (id) => {
       const db = await new Promise<IDBDatabase | null>((resolve) => {
@@ -146,7 +146,7 @@ test.describe('Full offline flow', () => {
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => resolve(null);
       });
-      if (!db) return { meta: false, body: false, position: false };
+      if (!db) return { meta: false, body: false };
       const has = (store: string) =>
         new Promise<boolean>((resolve) => {
           if (!db.objectStoreNames.contains(store)) return resolve(false);
@@ -154,7 +154,7 @@ test.describe('Full offline flow', () => {
           get.onsuccess = () => resolve(!!get.result);
           get.onerror = () => resolve(false);
         });
-      return { meta: await has('zettels'), body: await has('bodies'), position: await has('positions') };
+      return { meta: await has('zettels'), body: await has('bodies') };
     }, TEST_ZETTEL_ID);
 
     expect(stored.meta, 'meta should be in IndexedDB').toBe(true);

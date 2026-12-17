@@ -17,7 +17,6 @@ import (
 	"github.com/brunofullstack/zettelkasten/api/internal/images"
 	mcpserver "github.com/brunofullstack/zettelkasten/api/internal/mcp"
 	"github.com/brunofullstack/zettelkasten/api/internal/portability"
-	"github.com/brunofullstack/zettelkasten/api/internal/positions"
 	"github.com/brunofullstack/zettelkasten/api/internal/types"
 	"github.com/brunofullstack/zettelkasten/api/internal/zettel"
 	"github.com/go-chi/chi/v5"
@@ -58,8 +57,6 @@ func main() {
 
 	drawingRepo := drawings.NewRepository(database)
 	drawingHandler := drawings.NewHandler(drawingRepo, drawingQuota)
-	positionRepo := positions.NewRepository(database)
-	positionHandler := positions.NewHandler(positionRepo)
 
 	zettelRepo := zettel.NewRepository(database)
 	// Ponto único de escrita de zettels: o REST e (depois) o MCP usam o mesmo serviço.
@@ -81,7 +78,6 @@ func main() {
 
 	portabilityHandler := portability.NewHandler(zettelRepo, authRepo, imageRepo).
 		WithDrawings(drawingRepo, drawingQuota).
-		WithPositions(positionRepo).
 		WithTypes(typeRepo).
 		WithSnapshot(dbPath)
 
@@ -157,11 +153,6 @@ func main() {
 		r.Get("/api/images/{id}", imageHandler.Get)
 		r.Delete("/api/images/{id}", imageHandler.Delete)
 
-		// Posições na galáxia: inline pelo mesmo motivo, só JWT.
-		r.Get("/api/positions", positionHandler.List)
-		r.Put("/api/positions", positionHandler.Put)
-		r.Post("/api/positions/init", positionHandler.Init)
-		r.Delete("/api/positions", positionHandler.Reset)
 
 		// Tipos de zettel e atribuições: inline, só JWT (a chave zk_ recebe 401;
 		// o agente atribui tipo pelo MCP).

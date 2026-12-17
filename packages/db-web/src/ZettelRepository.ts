@@ -6,7 +6,6 @@ import type {
   BodyEntry,
   Link,
   DrawingRecord,
-  PositionRecord,
   TypeRecord,
   AssignmentRecord,
   ZettelRepository as IZettelRepository,
@@ -46,7 +45,6 @@ class ZettelDb extends Dexie {
   links!: Table<Link, [string, string]>;
   images!: Table<ImageRecord, string>;
   drawings!: Table<DrawingRecord, string>;
-  positions!: Table<PositionRecord, string>;
   zettelTypes!: Table<TypeRecord, string>;
   typeAssignments!: Table<AssignmentRecord, string>;
 
@@ -142,6 +140,10 @@ class ZettelDb extends Dexie {
       positions: 'id, syncState, updatedAt',
       zettelTypes: 'id, syncState, updatedAt',
       typeAssignments: 'id, syncState, updatedAt',
+    });
+    // As posições fixas do Mapa saíram: o layout é calculado na hora.
+    this.version(20).stores({
+      positions: null,
     });
   }
 }
@@ -283,13 +285,12 @@ export class ZettelRepository implements IZettelRepository {
   async clearAll(): Promise<void> {
     // Corpos, imagens, desenhos, posições e tipos entram aqui também: sem isso,
     // o logout deixaria conteúdo de uma sessão visível na seguinte.
-    await db.transaction('rw', [db.zettels, db.bodies, db.links, db.images, db.drawings, db.positions, db.zettelTypes, db.typeAssignments], async () => {
+    await db.transaction('rw', [db.zettels, db.bodies, db.links, db.images, db.drawings, db.zettelTypes, db.typeAssignments], async () => {
       await db.zettels.clear();
       await db.bodies.clear();
       await db.links.clear();
       await db.images.clear();
       await db.drawings.clear();
-      await db.positions.clear();
       await db.zettelTypes.clear();
       await db.typeAssignments.clear();
     });
@@ -405,67 +406,6 @@ export class DrawingStore implements IDrawingRepository {
 
   async clearAll(): Promise<void> {
     await db.drawings.clear();
-  }
-}
-
-/**
- * Posições da galáxia. `syncState` é a própria fila de envio, como nos
- * desenhos; `mode` diz como o servidor deve tratar o registro pendente.
- */
-export class PositionStore {
-  async getAll(): Promise<PositionRecord[]> {
-    return db.positions.toArray();
-  }
-
-  async get(id: string): Promise<PositionRecord | undefined> {
-    return db.positions.get(id);
-  }
-
-  async putMany(records: PositionRecord[]): Promise<void> {
-    if (records.length === 0) return;
-    await db.positions.bulkPut(records);
-  }
-
-  async listPending(): Promise<PositionRecord[]> {
-    return db.positions.where('syncState').equals('pending').toArray();
-  }
-
-  /**
-   * Só vira `synced` se o registro ainda é o que foi enviado: uma gravação
-   * feita durante o envio avança `updatedAt` e precisa continuar `pending`.
-   */
-  async markSynced(id: string, updatedAt: number): Promise<void> {
-    await db.transaction('rw', db.positions, async () => {
-      const row = await db.positions.get(id);
-      if (row && row.updatedAt === updatedAt && row.syncState === 'pending') {
-        await db.positions.update(id, { syncState: 'synced' });
-      }
-    });
-  }
-
-  /**
-   * Troca o registro pelo `next` só se o local ainda é o enviado (mesmo
-   * `updatedAt`). Usado para adotar a posição que o servidor manteve.
-   */
-  async replaceIfUnchanged(sentUpdatedAt: number, next: PositionRecord): Promise<void> {
-    await db.transaction('rw', db.positions, async () => {
-      const row = await db.positions.get(next.id);
-      if (row && row.updatedAt === sentUpdatedAt && row.syncState === 'pending') {
-        await db.positions.put(next);
-      }
-    });
-  }
-
-  async delete(id: string): Promise<void> {
-    await db.positions.delete(id);
-  }
-
-  async count(): Promise<number> {
-    return db.positions.count();
-  }
-
-  async clear(): Promise<void> {
-    await db.positions.clear();
   }
 }
 

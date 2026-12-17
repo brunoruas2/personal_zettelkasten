@@ -52,7 +52,7 @@ export function DeleteZettelModal({
 
   const intro = (
     <>
-      Some da galáxia e de todos os seus dispositivos.
+      Some de todos os seus dispositivos.
       {citing === null
         ? ' Procurando quem cita este título…'
         : n === 0
@@ -116,7 +116,7 @@ export function DeleteZettelModal({
       >
         <h2 className="font-newsreader text-xl font-medium">Apagar «{title}»?</h2>
         <p className="mt-2 text-sm text-[#8b93a3]">
-          Some da galáxia e de todos os seus dispositivos.
+          Some de todos os seus dispositivos.
           {citing === null
             ? ' Procurando quem cita este título…'
             : n === 0

@@ -11,7 +11,7 @@ export interface MapSlice {
 
 /**
  * Vizinhança do foco: BFS a partir do foco e dos consultados, parando no teto.
- * Sem sementes na base (foco oculto, sem posição), cai nos zettels mais
+ * Sem sementes na base (foco oculto), cai nos zettels mais
  * ligados. Serve só ao enquadramento da câmera; o mapa desenha tudo.
  */
 export function computeSlice(data: MapData, seeds: number[], cap = SLICE_CAP): MapSlice {
@@ -41,7 +41,7 @@ export function computeSlice(data: MapData, seeds: number[], cap = SLICE_CAP): M
   return { list, mask };
 }
 
-/** Todos os zettels posicionados e visíveis: é o que o mapa desenha. */
+/** Todos os zettels visíveis: é o que o mapa desenha. */
 export function allSlice(data: MapData): MapSlice {
   const mask = new Uint8Array(data.count).fill(1);
   const list = Array.from({ length: data.count }, (_, i) => i);

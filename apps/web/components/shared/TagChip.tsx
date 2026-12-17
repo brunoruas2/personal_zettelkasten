@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Chip de tag da galáxia. Com `onTag` é um botão que liga/desliga o filtro de
+ * Chip de tag. Com `onTag` é um botão que liga/desliga o filtro de
  * tag da câmera; sem ele continua só texto. `data-no-pan` mantém o clique
  * fora do arraste do motor.
  */
@@ -25,7 +25,7 @@ export function TagChip({
       type="button"
       data-no-pan
       aria-pressed={active}
-      title={active ? `Limpar o filtro ${tag}` : `Filtrar a galáxia por ${tag}`}
+      title={active ? `Limpar o filtro ${tag}` : `Filtrar por ${tag}`}
       onClick={(e) => {
         e.stopPropagation();
         onTag(tag);

@@ -36,6 +36,35 @@ func TestOpenDropsLegacyReviewsTable(t *testing.T) {
 	}
 }
 
+// Um banco de antes do Mapa radial tem a tabela `positions`: o boot a descarta.
+func TestOpenDropsLegacyPositionsTable(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "t.db")
+
+	database, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.Exec(`
+		CREATE TABLE positions (user_id TEXT NOT NULL, zettel_id TEXT NOT NULL, x INTEGER, y INTEGER, updated_at INTEGER, synced_at INTEGER, PRIMARY KEY (user_id, zettel_id));
+		CREATE INDEX idx_positions_synced ON positions(user_id, synced_at);
+		INSERT INTO positions VALUES ('u', 'z', 1, 2, 3, 4);
+	`); err != nil {
+		t.Fatal(err)
+	}
+	database.Close()
+
+	for i := 0; i < 2; i++ {
+		database, err = Open(path)
+		if err != nil {
+			t.Fatalf("boot %d: %v", i+1, err)
+		}
+		if exists(t, database, "table", "positions") || exists(t, database, "index", "idx_positions_synced") {
+			t.Fatalf("boot %d: positions table or index still present", i+1)
+		}
+		database.Close()
+	}
+}
+
 func exists(t *testing.T, database *sql.DB, kind, name string) bool {
 	t.Helper()
 	var n int

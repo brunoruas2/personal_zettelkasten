@@ -22,7 +22,7 @@ import { api, AuthError } from './api'
 
 /**
  * Tipos de zettel e atribuição de tipo/nível. Tabelas próprias no IndexedDB e
- * no servidor, no molde de `positionSync.ts`: mudar o nível de um zettel nunca
+ * no servidor: mudar o nível de um zettel nunca
  * toca na linha do zettel (nada de FTS, `updated_at` nem corpo stale).
  * `updatedAt` é o relógio do cliente e decide o LWW; o cursor do delta é o
  * `server_time` devolvido pelo servidor.

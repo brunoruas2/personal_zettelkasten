@@ -99,7 +99,6 @@ function LevelsInner() {
   const deleteMeta = useMemo(() => (deleteId ? (zettels.find((z) => z.id === deleteId) ?? null) : null), [deleteId, zettels]);
 
   const types = useTypesStore((s) => s.types);
-  const unplacedSet = useMemo(() => new Set(data.unplacedIds), [data.unplacedIds]);
 
   const showToast = useCallback((msg: string, action?: Toast['action']) => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
@@ -218,7 +217,6 @@ function LevelsInner() {
           <SearchModal
             initial={search}
             canFly={() => true}
-            isUnplaced={(id) => unplacedSet.has(id)}
             onClose={() => setSearch(null)}
             onFly={(id) => {
               setSearch(null);

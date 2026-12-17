@@ -8,7 +8,7 @@ import (
 )
 
 // WithTypes liga os tipos de zettel e as atribuições ao export/import. Opcional,
-// como WithPositions: sem isto o pacote não leva nem restaura tipos.
+// como WithDrawings: sem isto o pacote não leva nem restaura tipos.
 func (h *Handler) WithTypes(repo *types.Repository) *Handler {
 	h.types = repo
 	return h

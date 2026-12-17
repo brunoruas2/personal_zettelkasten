@@ -9,13 +9,6 @@ import { api } from '../lib/api';
 import { useSyncStore } from '../store/useSyncStore';
 import { uploadPending, prefetchImages } from '../lib/imageSync';
 import { uploadPendingDrawings, pullDrawings } from '../lib/drawingSync';
-import {
-  freezeIfNeeded,
-  placeMissingAndQueue,
-  positionStore,
-  pullPositions,
-  pushPendingPositions,
-} from '../lib/positionSync';
 import { repo, controller } from '../lib/repo';
 import { downloadBodies, refreshBodies } from '../lib/bodySync';
 import { startRealtime, type RealtimeEvent } from '../lib/realtime';
@@ -25,15 +18,13 @@ import { deferIfDrawing } from '../lib/drawingFocus';
 import { dropAssignment, pullTypesAndAssignments, pushPendingTypes } from '../lib/typeSync';
 import { initTypesStore } from '../store/useTypesStore';
 
-// Pull zettels from server + sync links table from server. Devolve se o pull
-// de posições falou com o servidor — o congelamento do layout depende disso.
-async function pullAll(): Promise<boolean> {
+// Pull zettels from server + sync links table from server.
+async function pullAll(): Promise<void> {
   await syncService.pull(
     (id) => repo.findById(id),
     (metas) => repo.upsertMeta(metas),
     async (id) => {
       await repo.delete(id);
-      await positionStore.delete(id);
       await dropAssignment(id);
       invalidateBody(id);
     },
@@ -57,19 +48,6 @@ async function pullAll(): Promise<boolean> {
   // Tipos e atribuições (silencioso, como os desenhos): depois dos zettels,
   // para o delete de zettel já ter levado a atribuição junto.
   await pullTypesAndAssignments();
-
-  // Posições da galáxia: depois dos zettels, para o delete de zettel já ter
-  // levado a posição junto.
-  return pullPositions();
-}
-
-// Depois do pull e do loadAll: congela o layout se a conta ainda não tem
-// nenhuma posição (só com o pull de posições bem-sucedido, ou seja, online),
-// posiciona quem chegou sem posição e envia os pendentes.
-async function syncGalaxy(positionsPulled: boolean) {
-  if (positionsPulled) await freezeIfNeeded(controller);
-  await placeMissingAndQueue(controller);
-  await pushPendingPositions();
 }
 
 // Tempo real: um lote de eventos de GET /api/events vira um ciclo de
@@ -82,14 +60,13 @@ function runRealtimeCycle(events: RealtimeEvent[], loadAll: () => Promise<void>)
   realtimeChain = realtimeChain.then(async () => {
     const titleOf = (list: { id: string; title: string }[]) => new Map(list.map((z) => [z.id, z.title]));
     const before = titleOf(useZettelStore.getState().zettels);
-    const pulled = await pullAll();
+    await pullAll();
     await loadAll();
 
     const zettelEvents = events.filter((e) => e.kind === 'zettel');
     const upserted = [...new Set(zettelEvents.filter((e) => e.op === 'upsert').flatMap((e) => e.ids ?? []))];
     await refreshBodies(upserted).catch(() => {});
     void prefetchImages();
-    void syncGalaxy(pulled).catch(() => {});
     void downloadBodies().catch(() => {});
 
     const after = titleOf(useZettelStore.getState().zettels);
@@ -131,6 +108,10 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     // só no logout, para não sobrar em dispositivo que nunca desloga.
     try {
       localStorage.removeItem('zettel_review_queue');
+      // Chaves das posições fixas do Mapa, removidas do app.
+      for (const key of ['zettel_positions_since', 'zettel_galaxy_epoch', 'zettel_auto_placed']) {
+        localStorage.removeItem(key);
+      }
     } catch {
       // localStorage indisponível (modo privado, bloqueio) — nada a limpar.
     }
@@ -164,7 +145,6 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         await syncService.drainQueue();
         void uploadPending();
         void uploadPendingDrawings();
-        void pushPendingPositions();
         void pushPendingTypes().catch(() => {});
 
         // 2. Push local IndexedDB data to server if this is the first sync ever
@@ -180,21 +160,19 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         }
 
         // 4. Pull server changes + links
-        const positionsPulled = await pullAll();
+        await pullAll();
 
         // 5. Refresh in-memory state with merged data
         await loadAll();
         void prefetchImages();
-        void syncGalaxy(positionsPulled).catch(() => {});
         void downloadBodies().catch(() => {});
 
         // Register manual sync trigger for UI button
         const runSync = async () => {
           try {
-            const pulled = await pullAll();
+            await pullAll();
             await loadAll();
             void prefetchImages();
-            void syncGalaxy(pulled).catch(() => {});
             void downloadBodies().catch(() => {});
           } catch {
             // Network/auth errors are non-fatal — AuthError already redirects to /login
@@ -236,7 +214,6 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         syncService.drainQueue().then(() => loadAll()).catch(() => {});
         void uploadPending();
         void uploadPendingDrawings();
-        void pushPendingPositions().catch(() => {});
         void pushPendingTypes().catch(() => {});
         void downloadBodies().catch(() => {});
       });
@@ -249,10 +226,9 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       // Modo desenho: espera o editor de desenho fechar.
       deferIfDrawing('visible-cycle', () => {
         pullAll()
-          .then(async (pulled) => {
+          .then(async () => {
             await loadAll();
             void prefetchImages();
-            void syncGalaxy(pulled).catch(() => {});
             void downloadBodies().catch(() => {});
           })
           .catch(() => {});

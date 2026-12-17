@@ -83,7 +83,6 @@ func newEnv(t *testing.T) *env {
 	})
 	r.Group(func(r chi.Router) {
 		r.Use(auth.RequireAuth(jwtSecret))
-		r.Get("/api/positions", ok)
 		r.Get("/api/images/x", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(200) })
 		r.Get("/api/auth/settings", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(200) })
 	})
@@ -165,7 +164,7 @@ func TestAPIKeyScope(t *testing.T) {
 		t.Fatal("zettel must survive forbidden DELETE")
 	}
 
-	for _, p := range []string{"/api/images/x", "/api/auth/settings", "/api/positions"} {
+	for _, p := range []string{"/api/images/x", "/api/auth/settings"} {
 		if got := e.do("GET", p, "", h).Code; got != 401 {
 			t.Errorf("key on %s: got %d want 401", p, got)
 		}

@@ -66,8 +66,8 @@ go run ./cmd/createuser/main.go -username <name> -password <password> -role memb
 ### Features
 
 - Markdown notes with **wiki links** (`[[note title]]`) and inline autocomplete
-- **Galaxy map** — interactive graph of your connections (Canvas 2D + d3-force), with focus
-  mode, per-cluster colors and editing a note straight from the map
+- **Connection map** — a radial tree per cluster (Canvas 2D), root at the center and one ring
+  per link distance, with cross links lit on hover
 - **Offline-first** — notes live in IndexedDB and the service worker pre-caches every route,
   so the whole vault is available with no network
 - Automatic sync with the backend (timestamp delta, server wins conflicts)
@@ -285,8 +285,8 @@ go run ./cmd/createuser/main.go -username <nome> -password <senha> -role member
 ### Funcionalidades
 
 - Notas em Markdown com **wiki links** (`[[título da nota]]`) e autocomplete inline
-- **Mapa galáxia** — grafo interativo das conexões (Canvas 2D + d3-force), com modo foco,
-  cores por cluster e edição de nota direto no mapa
+- **Mapa de conexões** — uma árvore radial por cluster (Canvas 2D), raiz no centro e um anel por
+  distância em links, com ligações cruzadas acesas no hover
 - **Offline-first** — as notas vivem no IndexedDB; o service worker pré-cacheia todas as
   rotas, então o cofre inteiro fica disponível sem rede
 - Sync automático com o backend (delta por timestamp, servidor vence conflitos)
