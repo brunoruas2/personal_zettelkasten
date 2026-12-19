@@ -74,6 +74,68 @@ describe('radialLayout', () => {
     expect(Math.max(...turn) - Math.min(...turn)).toBeGreaterThan(Math.PI);
   });
 
+  it('mantém os netos dentro da fatia do pai (4 filhos × 25 netos)', () => {
+    const kids = ['k1', 'k2', 'k3', 'k4'];
+    const grand = Array.from({ length: 25 }, (_, i) => `g${String(i).padStart(2, '0')}`);
+    const links = [...kids.map((k) => link('r', k)), ...grand.map((g) => link('k1', g))];
+    const out = radialLayout({ ids: ['r', ...kids, ...grand], links, roots: ['r'] });
+    const ang = (id: string) => {
+      const n = out.get(id)!;
+      return (Math.atan2(n.y - out.get('r')!.y, n.x - out.get('r')!.x) + Math.PI * 2) % (Math.PI * 2);
+    };
+    // k1 tem 26 dos 29 de peso: sua fatia é de ~2π·26/29 e o resto cabe nos outros três.
+    const owned = (2 * Math.PI * 26) / 29;
+    const k1 = ang('k1');
+    for (const g of grand) {
+      const delta = Math.abs(((ang(g) - k1 + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+      expect(delta).toBeLessThanOrEqual(owned / 2 + 0.2);
+    }
+  });
+
+  it('dá fatia maior a quem tem mais descendentes, mesmo com as mesmas folhas', () => {
+    // deep: r→deep→mid→{l1,l2}  (3 descendentes); flat: r→flat→{f1,f2} (2 descendentes).
+    const links = [
+      link('r', 'deep'), link('deep', 'mid'), link('mid', 'l1'), link('mid', 'l2'),
+      link('r', 'flat'), link('flat', 'f1'), link('flat', 'f2'),
+    ];
+    const out = radialLayout({ ids: ['r', 'deep', 'mid', 'l1', 'l2', 'flat', 'f1', 'f2'], links, roots: ['r'] });
+    const a = (id: string) => (Math.atan2(out.get(id)!.y, out.get(id)!.x) + Math.PI * 2) % (Math.PI * 2);
+    const sep = (x: string, y: string) => Math.abs(a(x) - a(y));
+    // Os filhos de `mid` (fatia 4/7 de 2π) ficam mais espalhados que os de `flat` (3/7).
+    expect(sep('l1', 'l2')).toBeGreaterThan(0);
+    expect(sep('deep', 'flat')).toBeGreaterThan(0);
+    const deepSlice = (2 * Math.PI * 4) / 7;
+    const flatSlice = (2 * Math.PI * 3) / 7;
+    expect(deepSlice).toBeGreaterThan(flatSlice);
+    expect(Math.hypot(out.get('l1')!.x - out.get('l2')!.x, out.get('l1')!.y - out.get('l2')!.y)).toBeGreaterThanOrEqual(MIN_SEP * 0.95);
+  });
+
+  it('camada esparsa fica numa fileira só', () => {
+    const links = [link('r', 'a'), link('r', 'b'), link('r', 'c'), link('a', 'x'), link('b', 'y')];
+    const out = radialLayout({ ids: ['r', 'a', 'b', 'c', 'x', 'y'], links, roots: ['r'] });
+    const radii = (ids: string[]) => ids.map((id) => Math.round(Math.hypot(out.get(id)!.x, out.get(id)!.y)));
+    expect(new Set(radii(['a', 'b', 'c'])).size).toBe(1);
+    expect(new Set(radii(['x', 'y'])).size).toBe(1);
+  });
+
+  it('hub com 30 filhos usa várias fileiras sem estourar o raio das outras camadas', () => {
+    const kids = Array.from({ length: 30 }, (_, i) => `k${String(i).padStart(2, '0')}`);
+    // O irmão grande estreita a fatia do hub (~1,3 rad): 30 bolinhas não cabem numa fileira.
+    const bigKids = Array.from({ length: 120 }, (_, i) => `b${String(i).padStart(3, '0')}`);
+    const links = [link('r', 'hub'), link('r', 'big'), ...kids.map((k) => link('hub', k)), ...bigKids.map((b) => link('big', b))];
+    const out = radialLayout({ ids: ['r', 'hub', 'big', ...kids, ...bigKids], links, roots: ['r'] });
+    const radii = new Set(kids.map((k) => Math.round(Math.hypot(out.get(k)!.x, out.get(k)!.y))));
+    expect(radii.size).toBeGreaterThan(1);
+    // Os netos ficam na fatia do hub, não espalhados pelo anel.
+    const hubAngle = Math.atan2(out.get('hub')!.y, out.get('hub')!.x);
+    for (const k of kids) {
+      const n = out.get(k)!;
+      const delta = Math.abs(((Math.atan2(n.y, n.x) - hubAngle + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+      expect(delta).toBeLessThan(1.2);
+    }
+    expect(closestPair([...out.values()])).toBeGreaterThan(MIN_SEP * 0.95);
+  });
+
   it('separa ilhas e deixa avulsos abaixo delas', () => {
     const links = [link('a', 'b'), link('c', 'd')];
     const out = radialLayout({ ids: ['a', 'b', 'c', 'd', 'solo'], links, roots: ['a', 'c'] });

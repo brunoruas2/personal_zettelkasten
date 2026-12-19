@@ -12,6 +12,10 @@ export const MIN_SEP = 120;
 export const RING_GAP = 320;
 /** Folga entre duas ilhas. */
 export const ISLAND_GAP = 480;
+/** Distância entre duas fileiras da mesma camada (faixa). */
+export const ROW_GAP = MIN_SEP;
+/** Teto de fileiras por fatia; acima disso `spread()` resolve o resto. */
+const MAX_ROWS = 12;
 
 export interface RadialInput {
   /** Zettels que aparecem no mapa. */
@@ -175,51 +179,121 @@ function placeTree(
     else children.set(p, [id]);
   }
 
-  // Folhas por ramo (filhos vêm depois dos pais em `members`).
-  const leaves = new Map<string, number>();
-  for (let i = tree.members.length - 1; i >= 0; i--) {
+  // Peso do ramo = ele mesmo + descendentes (filhos vêm depois dos pais em `members`).
+  const weight = new Map<string, number>(tree.members.map((id) => [id, 1]));
+  for (let i = tree.members.length - 1; i > 0; i--) {
     const id = tree.members[i];
-    const n = leaves.get(id) ?? 1;
-    leaves.set(id, n);
     const p = parent.get(id);
-    if (p === undefined) continue;
-    // O primeiro filho substitui o 1 que o pai teria como folha.
-    leaves.set(p, (leaves.get(p) ?? 0) + n);
+    if (p !== undefined) weight.set(p, weight.get(p)! + weight.get(id)!);
   }
 
-  // Fatia angular: cada filho herda uma parte da fatia do pai.
+  // Fatia angular: cada filho herda uma parte da fatia do pai, por descendentes.
   const angle = new Map<string, number>();
   const span = new Map<string, [number, number]>([[tree.root, [0, Math.PI * 2]]]);
   for (const id of tree.members) {
     const kids = children.get(id);
     if (!kids) continue;
     const [from, to] = span.get(id)!;
+    const total = weight.get(id)! - 1; // soma dos pesos dos filhos
     let cursor = from;
-    for (const kid of orderSiblings(kids, children, neighbors, leaves)) {
-      const size = ((to - from) * leaves.get(kid)!) / leaves.get(id)!;
+    for (const kid of orderSiblings(kids, children, neighbors, weight)) {
+      const size = ((to - from) * weight.get(kid)!) / total;
       span.set(kid, [cursor, cursor + size]);
       angle.set(kid, cursor + size / 2);
       cursor += size;
     }
   }
 
-  const rings: string[][] = [];
+  const layers: string[][] = [];
   for (const id of tree.members) {
     const d = depth.get(id)!;
-    (rings[d] ??= []).push(id);
+    (layers[d] ??= []).push(id);
   }
 
+  // Cada camada é uma faixa de 1..N fileiras; a seguinte começa depois da mais externa.
   tree.nodes.set(tree.root, { x: 0, y: 0 });
-  let radius = 0;
-  for (let d = 1; d < rings.length; d++) {
-    const ring = rings[d].sort((a, b) => angle.get(a)! - angle.get(b)! || byId(a, b));
-    radius = Math.max(radius + RING_GAP, (ring.length * MIN_SEP * 1.05) / (Math.PI * 2));
-    const angles = spread(ring.map((id) => angle.get(id)!), (MIN_SEP * 1.02) / radius);
-    ring.forEach((id, i) => {
-      tree.nodes.set(id, { x: Math.cos(angles[i]) * radius, y: Math.sin(angles[i]) * radius });
+  let outer = 0;
+  for (let d = 1; d < layers.length; d++) {
+    const byParent = new Map<string, string[]>();
+    for (const id of layers[d]) {
+      const p = parent.get(id)!;
+      const list = byParent.get(p);
+      if (list) list.push(id);
+      else byParent.set(p, [id]);
+    }
+    const groups = [...byParent].map(([p, kids]) => {
+      const [from, to] = span.get(p)!;
+      kids.sort((a, b) => angle.get(a)! - angle.get(b)! || byId(a, b));
+      return { kids, theta: to - from };
     });
+
+    let r0 = outer + RING_GAP;
+    let plan = planRows(groups, r0);
+    for (let it = 0; it < 8; it++) {
+      // Cada fileira precisa caber na volta toda.
+      const need = Math.max(...plan.pop.map((n, j) => (n * MIN_SEP * 1.05) / (Math.PI * 2) - j * ROW_GAP));
+      if (need <= r0 + 0.5) break;
+      r0 = need;
+      plan = planRows(groups, r0);
+    }
+
+    for (let j = 0; j < plan.rows; j++) {
+      const r = r0 + j * ROW_GAP;
+      const row = layers[d]
+        .filter((id) => plan.rowOf.get(id) === j)
+        .sort((a, b) => angle.get(a)! - angle.get(b)! || byId(a, b));
+      const angles = spread(row.map((id) => angle.get(id)!), (MIN_SEP * 1.02) / r);
+      row.forEach((id, i) => {
+        tree.nodes.set(id, { x: Math.cos(angles[i]) * r, y: Math.sin(angles[i]) * r });
+      });
+    }
+    outer = r0 + (plan.rows - 1) * ROW_GAP;
   }
-  tree.radius = radius + MIN_SEP / 2;
+  tree.radius = outer + MIN_SEP / 2;
+}
+
+/**
+ * Escolhe a fileira de cada zettel de uma camada. Por pai: o menor número de
+ * fileiras cuja capacidade (bolinhas que cabem na fatia do pai) chega ao
+ * número de filhos; os filhos se alternam entre elas, em cotas proporcionais
+ * à capacidade de cada fileira.
+ */
+function planRows(
+  groups: { kids: string[]; theta: number }[],
+  r0: number,
+): { rowOf: Map<string, number>; pop: number[]; rows: number } {
+  const rowOf = new Map<string, number>();
+  const pop: number[] = [];
+  let rows = 1;
+  for (const { kids, theta } of groups) {
+    const caps: number[] = [];
+    let total = 0;
+    while (caps.length < MAX_ROWS && total < kids.length) {
+      const cap = Math.max(1, Math.floor(((r0 + caps.length * ROW_GAP) * theta) / (MIN_SEP * 1.02)));
+      caps.push(cap);
+      total += cap;
+    }
+    const m = caps.length;
+    rows = Math.max(rows, m);
+    const quota = caps.map((c) => Math.min(c, Math.floor((kids.length * c) / total)));
+    let left = kids.length - quota.reduce((a, b) => a + b, 0);
+    for (let j = m - 1; left > 0; j = j === 0 ? m - 1 : j - 1) {
+      if (quota[j] < caps[j] || total < kids.length) {
+        quota[j]++;
+        left--;
+      }
+    }
+    let j = 0;
+    for (const id of kids) {
+      while (quota[j % m] === 0) j++;
+      const row = j % m;
+      quota[row]--;
+      j++;
+      rowOf.set(id, row);
+      pop[row] = (pop[row] ?? 0) + 1;
+    }
+  }
+  return { rowOf, pop, rows };
 }
 
 /**
@@ -230,10 +304,10 @@ function orderSiblings(
   kids: string[],
   children: Map<string, string[]>,
   neighbors: Map<string, string[]>,
-  leaves: Map<string, number>,
+  weight: Map<string, number>,
 ): string[] {
-  if (kids.length < 3) return [...kids].sort((a, b) => leaves.get(b)! - leaves.get(a)! || byId(a, b));
-  const bySize = [...kids].sort((a, b) => leaves.get(b)! - leaves.get(a)! || byId(a, b));
+  const bySize = [...kids].sort((a, b) => weight.get(b)! - weight.get(a)! || byId(a, b));
+  if (kids.length < 3) return bySize;
 
   const branchOf = new Map<string, string>();
   for (const kid of kids) {
@@ -266,7 +340,7 @@ function orderSiblings(
       if (done.has(other)) continue;
       if (
         score > bestScore ||
-        (score === bestScore && best !== undefined && (leaves.get(other)! - leaves.get(best)! || byId(best, other)) > 0)
+        (score === bestScore && best !== undefined && (weight.get(other)! - weight.get(best)! || byId(best, other)) > 0)
       ) {
         best = other;
         bestScore = score;

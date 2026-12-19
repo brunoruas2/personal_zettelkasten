@@ -214,7 +214,8 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
       if (!inView(x, y)) continue;
       const col = d.nebula[i] ?? DEFAULT_ACCENT;
       const isFocus = i === fi;
-      const r = isFocus ? 11 : 5 + Math.min(d.degree[i], 10) * 0.7;
+      const base = 5 + Math.min(Math.sqrt(d.descendants[i]), 9);
+      const r = isFocus ? Math.max(11, base) : base;
       const faded = dimmed(i);
       ctx.save();
       if (faded) ctx.globalAlpha = DIM_ALPHA;

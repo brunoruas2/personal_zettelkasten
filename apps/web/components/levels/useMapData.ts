@@ -26,6 +26,8 @@ export interface MapData {
   xs: Float64Array;
   ys: Float64Array;
   degree: Int32Array;
+  /** Descendentes na árvore radial (sem o próprio zettel); dá o tamanho da bolinha. */
+  descendants: Int32Array;
   /** Cor do cluster, ou null. */
   nebula: (string | null)[];
   adjacency: number[][];
@@ -87,11 +89,25 @@ function build(
   const children = childSets.map((s) => [...s]);
   const degree = Int32Array.from(adjacency, (a) => a.length);
 
+  // Descendentes: folhas sobem a contagem para o pai (sem recursão).
+  const descendants = new Int32Array(count);
+  const pending = new Int32Array(count);
+  for (let i = 0; i < count; i++) if (parent[i] >= 0) pending[parent[i]]++;
+  const ready: number[] = [];
+  for (let i = 0; i < count; i++) if (pending[i] === 0) ready.push(i);
+  for (let q = 0; q < ready.length; q++) {
+    const i = ready[q];
+    const p = parent[i];
+    if (p < 0) continue;
+    descendants[p] += descendants[i] + 1;
+    if (--pending[p] === 0) ready.push(p);
+  }
+
   const labelOrder = Array.from({ length: count }, (_, i) => i).sort(
     (a, b) => isRoot[b] - isRoot[a] || degree[b] - degree[a] || (ids[a] < ids[b] ? -1 : 1),
   );
 
-  return { count, ids, metas, indexById, xs, ys, degree, nebula, adjacency, children, parent, labelOrder, bbox };
+  return { count, ids, metas, indexById, xs, ys, degree, descendants, nebula, adjacency, children, parent, labelOrder, bbox };
 }
 
 export function useMapData(): MapData {
