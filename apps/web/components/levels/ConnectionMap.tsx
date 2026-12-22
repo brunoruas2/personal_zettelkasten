@@ -26,6 +26,8 @@ const STUDIED_BYTES = 240;
 /** Folga do território em volta do raio, no mundo. */
 const COAST = 10;
 const FRAME_MS = 33;
+/** Deslize da câmera até uma cidade. */
+const GLIDE_MS = 350;
 
 const fold = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const EMPTY_SET = new Set<number>();
@@ -39,6 +41,7 @@ const REDUCED = '(prefers-reduced-motion: reduce)';
 export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) {
   const { data, isMobile } = useLevelsEnv();
   const focusId = useLevelsStore((s) => s.focusId);
+  const activeId = useLevelsStore((s) => s.activeId);
   const level = useLevelsStore((s) => s.level);
   const zettels = useZettelStore((s) => s.zettels);
   const links = useZettelStore((s) => s.links);
@@ -256,11 +259,38 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
   }, [visible, trafficOn, paintLife, schedule]);
 
   // --- câmera ---
+  const glideRef = useRef(0);
+  const stopGlide = useCallback(() => cancelAnimationFrame(glideRef.current), []);
+  useEffect(() => stopGlide, [stopGlide]);
+  const glide = useCallback(
+    (to: View) => {
+      stopGlide();
+      if (window.matchMedia(REDUCED).matches) {
+        viewRef.current = to;
+        schedule();
+        return;
+      }
+      const from = viewRef.current;
+      const start = performance.now();
+      const step = (now: number) => {
+        const t = Math.min(1, Math.max(0, (now - start) / GLIDE_MS));
+        const e = 1 - (1 - t) ** 3;
+        const mix = (a: number, b: number) => (t === 1 ? b : a + (b - a) * e);
+        viewRef.current = { cx: mix(from.cx, to.cx), cy: mix(from.cy, to.cy), scale: mix(from.scale, to.scale) };
+        schedule();
+        if (t < 1) glideRef.current = requestAnimationFrame(step);
+      };
+      glideRef.current = requestAnimationFrame(step);
+    },
+    [schedule, stopGlide],
+  );
+
   const fitAll = useCallback(() => {
+    stopGlide();
     const { w, h } = sizeRef.current;
     viewRef.current = fitView(stateRef.current.scene.bbox, w, h);
     schedule();
-  }, [schedule]);
+  }, [schedule, stopGlide]);
 
   // Aba nova, ou as ilhas dela acabaram de aparecer: enquadra tudo.
   const filled = scene.ids.length > 0 && size.w > 0;
@@ -287,18 +317,18 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
     if (!target || !filled || data.tabOf.get(target.id) !== tab) return;
     const i = scene.indexById.get(target.id);
     if (i !== undefined) {
-      viewRef.current = { cx: scene.xs[i], cy: scene.ys[i], scale: clampScale(target.scale) };
+      glide({ cx: scene.xs[i], cy: scene.ys[i], scale: clampScale(target.scale) });
       flash(i);
     } else {
       const k = scene.islands.findIndex((x) => x.view.root === target.id);
       // Cidade que ainda está nascendo: espera a próxima cena.
       if (k < 0) return;
       const { label } = scene.islands[k];
-      viewRef.current = { cx: label.x, cy: label.y, scale: clampScale(target.scale) };
+      glide({ cx: label.x, cy: label.y, scale: clampScale(target.scale) });
       flash(~k);
     }
     useAtlasStore.getState().clearTarget();
-  }, [target, filled, tab, scene, data, flash]);
+  }, [target, filled, tab, scene, data, flash, glide]);
 
   /** Leva a câmera a um zettel, trocando de aba se preciso. */
   const goTo = (id: string, scale: number) => {
@@ -309,6 +339,16 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
     else useAtlasStore.getState().aim(id, scale);
   };
 
+  // Trocou o zettel ativo da Mesa: a câmera vai até ele, no mesmo zoom. Troca de
+  // foco não conta: ela já escolhe a aba.
+  const followRef = useRef({ focusId, activeId });
+  useEffect(() => {
+    const last = followRef.current;
+    followRef.current = { focusId, activeId };
+    if (activeId && activeId !== last.activeId && focusId === last.focusId) goTo(activeId, viewRef.current.scale);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusId, activeId]);
+
   const fitFocus = () => {
     if (!focusId) return;
     const { w, h } = sizeRef.current;
@@ -316,6 +356,7 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
   };
 
   const fitIsland = (i: SceneIsland) => {
+    stopGlide();
     const { w, h } = sizeRef.current;
     const box = { minX: i.x + i.geo.x, minY: Math.min(i.y + i.geo.y, i.label.y - 40), maxX: i.x + i.geo.x + i.geo.w, maxY: i.y + i.geo.y + i.geo.h };
     viewRef.current = fitView(box, w, h, 16, 1.6);
@@ -325,6 +366,7 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
 
   const zoomAt = useCallback(
     (factor: number, ax: number, ay: number) => {
+      stopGlide();
       const v = viewRef.current;
       const { w, h } = sizeRef.current;
       const next = clampScale(v.scale * factor);
@@ -334,7 +376,7 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
       viewRef.current = { scale: next, cx: wx - (ax - w / 2) / next, cy: wy - (ay - h / 2) / next };
       schedule();
     },
-    [schedule],
+    [schedule, stopGlide],
   );
 
   // Roda: zoom no cursor (listener não passivo para impedir a rolagem da página).
@@ -508,6 +550,7 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
           className="absolute inset-0 h-full w-full"
           style={{ touchAction: 'none', cursor: 'grab' }}
           onPointerDown={(e) => {
+            stopGlide();
             const p = pos(e);
             pointersRef.current.set(e.pointerId, p);
             if (pointersRef.current.size >= 2) {
