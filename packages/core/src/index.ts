@@ -32,4 +32,7 @@ export * from './services/Maturity';
 export * from './services/DocumentBinarize';
 export * from './services/Conveyor';
 export * from './services/DescendantChain';
-export * from './services/RadialLayout';
+export * from './models/MapIsland';
+export * from './services/AtlasModel';
+export * from './services/IslandLayout';
+export * from './services/IslandGeometry';

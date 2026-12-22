@@ -15,6 +15,7 @@ import (
 	"github.com/brunofullstack/zettelkasten/api/internal/drawings"
 	"github.com/brunofullstack/zettelkasten/api/internal/events"
 	"github.com/brunofullstack/zettelkasten/api/internal/images"
+	"github.com/brunofullstack/zettelkasten/api/internal/islands"
 	mcpserver "github.com/brunofullstack/zettelkasten/api/internal/mcp"
 	"github.com/brunofullstack/zettelkasten/api/internal/portability"
 	"github.com/brunofullstack/zettelkasten/api/internal/types"
@@ -71,6 +72,11 @@ func main() {
 	typeHandler := types.NewHandler(typeRepo).WithNotify(func(ctx context.Context, userID, op string, ids []string) {
 		broker.Publish(userID, events.Event{Kind: "type", Op: op, IDs: ids, Source: auth.GetSource(ctx)})
 	})
+	// Ilhas do Mapa: posição das cidades, só JWT.
+	islandRepo := islands.NewRepository(database)
+	islandHandler := islands.NewHandler(islandRepo).WithNotify(func(ctx context.Context, userID string, ids []string) {
+		broker.Publish(userID, events.Event{Kind: "map", Op: "upsert", IDs: ids, Source: auth.GetSource(ctx)})
+	})
 	zettelService := zettel.NewService(zettelRepo, imageRepo).WithDrawings(drawingRepo).
 		WithTypes(typeRepo).
 		WithNotifier(events.ZettelNotifier{B: broker})
@@ -79,6 +85,7 @@ func main() {
 	portabilityHandler := portability.NewHandler(zettelRepo, authRepo, imageRepo).
 		WithDrawings(drawingRepo, drawingQuota).
 		WithTypes(typeRepo).
+		WithIslands(islandRepo).
 		WithSnapshot(dbPath)
 
 	startOrphanPurge(imageRepo, drawingRepo)
@@ -161,6 +168,10 @@ func main() {
 		r.Delete("/api/types/{id}", typeHandler.Delete)
 		r.Get("/api/type-assignments", typeHandler.ListAssignments)
 		r.Put("/api/type-assignments", typeHandler.PutAssignments)
+
+		// Ilhas do Mapa: inline, só JWT.
+		r.Get("/api/map-islands", islandHandler.List)
+		r.Put("/api/map-islands", islandHandler.Put)
 
 		r.Get("/api/links", func(w http.ResponseWriter, req *http.Request) {
 			links, err := zettelRepo.GetAllLinks(auth.GetUserID(req))

@@ -62,6 +62,7 @@ func (h *Handler) exportZipForUser(w http.ResponseWriter, userID string) {
 		Drawings:        h.drawingManifest(userID),
 		Types:           h.typesForExport(userID),
 		TypeAssignments: h.assignmentsForExport(userID),
+		MapIslands:      h.islandsForExport(userID),
 	}
 	if f, err := zw.Create("zettels.json"); err == nil {
 		json.NewEncoder(f).Encode(payload)
@@ -155,6 +156,7 @@ func (h *Handler) importZip(w http.ResponseWriter, r *http.Request) {
 		h.syncDrawingRefs(userID, z.ID, z.Body)
 	}
 	errs = append(errs, h.importTypes(userID, payload.Types, payload.TypeAssignments)...)
+	errs = append(errs, h.importIslands(userID, payload.MapIslands)...)
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]any{

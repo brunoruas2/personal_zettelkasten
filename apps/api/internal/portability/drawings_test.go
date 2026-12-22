@@ -16,6 +16,7 @@ import (
 	"github.com/brunofullstack/zettelkasten/api/internal/db"
 	"github.com/brunofullstack/zettelkasten/api/internal/drawings"
 	"github.com/brunofullstack/zettelkasten/api/internal/images"
+	"github.com/brunofullstack/zettelkasten/api/internal/islands"
 	"github.com/brunofullstack/zettelkasten/api/internal/portability"
 	"github.com/brunofullstack/zettelkasten/api/internal/types"
 	"github.com/brunofullstack/zettelkasten/api/internal/zettel"
@@ -35,6 +36,7 @@ type env struct {
 	srv     http.Handler
 	dRepo   *drawings.Repository
 	tRepo   *types.Repository
+	iRepo   *islands.Repository
 	dbPath  string
 	userA   string
 	userB   string
@@ -64,11 +66,13 @@ func newEnv(t *testing.T, quota int64) *env {
 
 	dRepo := drawings.NewRepository(database)
 	tRepo := types.NewRepository(database)
+	iRepo := islands.NewRepository(database)
 	zRepo := zettel.NewRepository(database)
 	zHandler := zettel.NewHandler(zRepo, images.NewRepository(database)).WithDrawings(dRepo)
 	pHandler := portability.NewHandler(zRepo, authRepo, images.NewRepository(database)).
 		WithDrawings(dRepo, quota).
 		WithTypes(tRepo).
+		WithIslands(iRepo).
 		WithSnapshot(dbPath)
 
 	r := chi.NewRouter()
@@ -82,7 +86,7 @@ func newEnv(t *testing.T, quota int64) *env {
 		r.Use(auth.RequireAuth(jwtSecret))
 		r.Mount("/api", pHandler.Routes())
 	})
-	return &env{srv: r, dbPath: dbPath, dRepo: dRepo, tRepo: tRepo, userA: a.ID, userB: b.ID, tokenA: token(a.ID), tokenB: token(b.ID)}
+	return &env{srv: r, dbPath: dbPath, dRepo: dRepo, tRepo: tRepo, iRepo: iRepo, userA: a.ID, userB: b.ID, tokenA: token(a.ID), tokenB: token(b.ID)}
 }
 
 func (e *env) do(method, path, token string, body io.Reader) *httptest.ResponseRecorder {

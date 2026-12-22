@@ -7,7 +7,7 @@ import type {
   Link,
   DrawingRecord,
   TypeRecord,
-  AssignmentRecord,
+  AssignmentRecord, MapIslandRecord,
   ZettelRepository as IZettelRepository,
   DrawingRepository as IDrawingRepository,
 } from '@zettelkasten/core';
@@ -47,6 +47,7 @@ class ZettelDb extends Dexie {
   drawings!: Table<DrawingRecord, string>;
   zettelTypes!: Table<TypeRecord, string>;
   typeAssignments!: Table<AssignmentRecord, string>;
+  mapIslands!: Table<MapIslandRecord, string>;
 
   constructor() {
     super('zettelkasten');
@@ -144,6 +145,10 @@ class ZettelDb extends Dexie {
     // As posições fixas do Mapa saíram: o layout é calculado na hora.
     this.version(20).stores({
       positions: null,
+    });
+    // Ilhas do Mapa: a posição das cidades volta a ser gravada, uma linha por ilha.
+    this.version(21).stores({
+      mapIslands: 'id, syncState, updatedAt',
     });
   }
 }
@@ -285,7 +290,7 @@ export class ZettelRepository implements IZettelRepository {
   async clearAll(): Promise<void> {
     // Corpos, imagens, desenhos, posições e tipos entram aqui também: sem isso,
     // o logout deixaria conteúdo de uma sessão visível na seguinte.
-    await db.transaction('rw', [db.zettels, db.bodies, db.links, db.images, db.drawings, db.zettelTypes, db.typeAssignments], async () => {
+    await db.transaction('rw', [db.zettels, db.bodies, db.links, db.images, db.drawings, db.zettelTypes, db.typeAssignments, db.mapIslands], async () => {
       await db.zettels.clear();
       await db.bodies.clear();
       await db.links.clear();
@@ -293,6 +298,7 @@ export class ZettelRepository implements IZettelRepository {
       await db.drawings.clear();
       await db.zettelTypes.clear();
       await db.typeAssignments.clear();
+      await db.mapIslands.clear();
     });
   }
 }
@@ -492,5 +498,35 @@ export class AssignmentStore {
 
   async clear(): Promise<void> {
     await db.typeAssignments.clear();
+  }
+}
+
+/** Ilhas do Mapa. `syncState` é a própria fila de envio. */
+export class IslandStore {
+  async getAll(): Promise<MapIslandRecord[]> {
+    return db.mapIslands.toArray();
+  }
+
+  async putMany(records: MapIslandRecord[]): Promise<void> {
+    if (records.length === 0) return;
+    await db.mapIslands.bulkPut(records);
+  }
+
+  async listPending(): Promise<MapIslandRecord[]> {
+    return db.mapIslands.where('syncState').equals('pending').toArray();
+  }
+
+  /** Só muda se o registro ainda é o enviado (mesmo `updatedAt`). */
+  async markState(id: string, updatedAt: number, state: 'synced' | 'rejected'): Promise<void> {
+    await db.transaction('rw', db.mapIslands, async () => {
+      const row = await db.mapIslands.get(id);
+      if (row && row.updatedAt === updatedAt && row.syncState === 'pending') {
+        await db.mapIslands.update(id, { syncState: state });
+      }
+    });
+  }
+
+  async count(): Promise<number> {
+    return db.mapIslands.count();
   }
 }

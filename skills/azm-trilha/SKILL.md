@@ -27,11 +27,11 @@ Use só as tools do MCP do Zettelkasten, citadas pelo nome (`search_zettels`, `c
    - **Com material pronto** (livro, curso): busque o sumário (ao menos os capítulos) e monte a trilha a partir dele. Não achou o sumário? Peça à pessoa.
    - **Pedido vago**: pesquise na web e itere com a pessoa até a trilha ficar coerente.
    - **Sem coerência ou sem segurança** de ajudar: não crie a trilha. Diga o que falta e peça mais pesquisa ou informação.
-   - **Pedido maior que uma trilha** (ex.: "aprender inglês", "ciência da computação"): freie. Diga que é maior que uma trilha e pesquise com a pessoa etapas menores. Não crie trilha desse tema.
+   - **Pedido maior que uma trilha** (ex.: "aprender inglês", "ciência da computação"): freie. Isso é um **cluster**, que reúne trilhas. Pesquise com a pessoa trilhas menores dentro dele e siga com uma. Não crie uma trilha desse tamanho.
 5. **Formato da proposta**: lista numerada de capítulos, um `[[Título]]` por item, na ordem de estudo. Quando um capítulo pede outro antes, anote ao lado `estudar depois de [[X]]`. Isso é só um **aviso** para a pessoa: não bloqueia nada e não há trilha composta (trilha dentro de trilha). Estimativas de horas e fontes entram como texto, se úteis.
 6. Pergunte se pode gravar. **Sem aprovação explícita, não escreva.**
 7. **Aprovado**: busque cada título (`search_zettels`) para não duplicar e crie **apenas**:
-   - o zettel `trilha` (`create_zettel`, `type: "trilha"`, título curto, corpo com a lista numerada);
+   - o zettel `trilha` (`create_zettel`, `type: "trilha"`, título curto, corpo com a lista numerada). Se `list_types` traz o tipo `cluster` e existe um zettel desse tipo para o tema, comece o corpo com `[[^Título do cluster]]`: é o que põe a trilha no mapa certo. Não crie cluster sem a pessoa pedir;
    - cada capítulo como `conteudo` **vazio e sem nível** (`create_zettel`, `type: "conteudo"`, corpo com o template da base, e `[[^Título da trilha]]` para marcar a trilha como pai). Capítulo que já existe só é ligado, não recriado.
    - Não crie conceitos nem preencha `## Captura`: isso acontece na `azm-sessao`. A trilha não tem nível.
 8. **Ajuste de trilha existente** (inserir capítulo, reordenar, anotar `estudar depois de`): `read_zettel`, depois `edit_zettel` por trecho com só o necessário. Nunca reescreva o corpo inteiro; preserve o que a pessoa escreveu.

@@ -32,3 +32,25 @@ export function saveNodeColorRules(rules: NodeColorRule[]): void {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(rules));
   } catch {}
 }
+
+export const EXCLUDED_TAGS_KEY = 'zettel_graph_excluded_tags';
+
+/**
+ * Tags ocultas do mapa, guardadas neste aparelho; `null` = nunca vieram do
+ * servidor. O mapa espera por elas: sem isso, as notas ocultas ganhariam cidade
+ * no boot e a perderiam segundos depois.
+ */
+export function getSavedExcludedTags(): string[] | null {
+  try {
+    const raw = typeof window !== 'undefined' ? localStorage.getItem(EXCLUDED_TAGS_KEY) : null;
+    return raw === null ? null : (JSON.parse(raw) as string[]);
+  } catch {
+    return null;
+  }
+}
+
+export function saveExcludedTags(tags: string[]): void {
+  try {
+    localStorage.setItem(EXCLUDED_TAGS_KEY, JSON.stringify(tags));
+  } catch {}
+}

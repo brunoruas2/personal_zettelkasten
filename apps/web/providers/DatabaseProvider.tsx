@@ -17,6 +17,8 @@ import { invalidateBody } from '../lib/bodyCache';
 import { deferIfDrawing } from '../lib/drawingFocus';
 import { dropAssignment, pullTypesAndAssignments, pushPendingTypes } from '../lib/typeSync';
 import { initTypesStore } from '../store/useTypesStore';
+import { pullIslands, pushPendingIslands } from '../lib/islandSync';
+import { initIslandsStore } from '../store/useIslandsStore';
 
 // Pull zettels from server + sync links table from server.
 async function pullAll(): Promise<void> {
@@ -48,6 +50,9 @@ async function pullAll(): Promise<void> {
   // Tipos e atribuições (silencioso, como os desenhos): depois dos zettels,
   // para o delete de zettel já ter levado a atribuição junto.
   await pullTypesAndAssignments();
+
+  // Ilhas do Mapa: antes do `loadAll`, para as cidades novas já chegarem com lugar.
+  await pullIslands();
 }
 
 // Tempo real: um lote de eventos de GET /api/events vira um ciclo de
@@ -85,7 +90,7 @@ function runRealtimeCycle(events: RealtimeEvent[], loadAll: () => Promise<void>)
 
 export function DatabaseProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
-  const { setController, loadAll, setGraphExcludedTags, setGraphNodeColors } = useZettelStore();
+  const { setController, loadAll, setGraphExcludedTags, setGraphNodeColors, markGraphSettingsReady } = useZettelStore();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const setStatus = useSyncStore((s) => s.setStatus);
   const setSyncNow = useSyncStore((s) => s.setSyncNow);
@@ -118,12 +123,16 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
 
     setController(controller);
     const stopTypes = initTypesStore();
+    const stopIslands = initIslandsStore();
     let disposed = false;
     let stopRealtime: (() => void) | null = null;
     loadAll().then(async () => {
       setReady(true);
 
-      if (!isAuthenticated) return;
+      if (!isAuthenticated) {
+        markGraphSettingsReady();
+        return;
+      }
 
       // Load user settings (graph excluded tags, etc.)
       api.get('/api/auth/settings')
@@ -136,7 +145,9 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
             setGraphNodeColors(data.graph_node_colors);
           }
         })
-        .catch(() => {});
+        .catch(() => {})
+        // Offline também libera o mapa, com o que este aparelho souber.
+        .finally(markGraphSettingsReady);
 
       try {
         // 1. Drain any writes queued while offline (zettels + imagens).
@@ -146,6 +157,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         void uploadPending();
         void uploadPendingDrawings();
         void pushPendingTypes().catch(() => {});
+        void pushPendingIslands().catch(() => {});
 
         // 2. Push local IndexedDB data to server if this is the first sync ever
         //    (handles V1 → V2 migration for existing users)
@@ -189,10 +201,11 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
               deferIfDrawing('realtime', () => {
                 const full = reconnected || events.some((e) => e.kind === 'resync');
                 const list = full ? events.filter((e) => e.kind !== 'resync') : events;
-                // Só mudou tipo ou nível: puxa tipos e atribuições, sem refazer
+                // Só mudou tipo, nível ou ilha do mapa: puxa só isso, sem refazer
                 // o pull de zettels nem baixar corpos.
-                if (!full && list.length > 0 && list.every((e) => e.kind === 'type')) {
-                  void pullTypesAndAssignments().catch(() => {});
+                if (!full && list.length > 0 && list.every((e) => e.kind === 'type' || e.kind === 'map')) {
+                  if (list.some((e) => e.kind === 'type')) void pullTypesAndAssignments().catch(() => {});
+                  if (list.some((e) => e.kind === 'map')) void pullIslands().catch(() => {});
                   return;
                 }
                 void runRealtimeCycle(list, loadAll);
@@ -215,6 +228,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         void uploadPending();
         void uploadPendingDrawings();
         void pushPendingTypes().catch(() => {});
+        void pushPendingIslands().catch(() => {});
         void downloadBodies().catch(() => {});
       });
     };
@@ -239,6 +253,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     return () => {
       disposed = true;
       stopTypes();
+      stopIslands();
       stopRealtime?.();
       useAgentActivityStore.getState().clear();
       window.removeEventListener('online', onOnline);

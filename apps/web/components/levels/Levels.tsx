@@ -23,6 +23,7 @@ import { useTypesStore } from '../../store/useTypesStore';
 import { FocusScreen } from './FocusScreen';
 import { MemoryScreen, MemoryList } from './MemoryScreen';
 import { MapScreen } from './MapScreen';
+import { GrowthPopup } from './GrowthPopup';
 import { LevelsTopBar } from './LevelsTopBar';
 import { LevelsEnvProvider, useLevelsEnv } from './LevelsContext';
 import { useLevelsSync } from './useLevelsSync';
@@ -79,7 +80,7 @@ function useRootReadingScale() {
 function LevelsInner() {
   useLevelsSync();
   useRootReadingScale();
-  const { isMobile, isLandscape, data } = useLevelsEnv();
+  const { isMobile, isLandscape } = useLevelsEnv();
   const editing = useLevelsStore((s) => s.editing);
   const actions = useLevelActions();
   const [search, setSearch] = useState<SearchFilters | null>(null);
@@ -194,6 +195,7 @@ function LevelsInner() {
       {!(isLandscape && editing !== null) && <LevelsTopBar onSearch={() => setSearch({})} onNew={onNew} onMenu={onMenu} />}
       <div className="relative min-h-0 flex-1 overflow-clip" onScroll={keepUnscrolled}>{isMobile ? <MobileLevels /> : <DesktopLevels />}</div>
       <Vignette />
+      <GrowthPopup />
 
       {toast && (
         <div role="status" aria-live="polite" className="zk-win absolute bottom-20 left-1/2 z-50 -translate-x-1/2 flex-row items-center gap-3 px-4 py-2 text-[length:calc(14px*var(--zk-read-scale,1))]">

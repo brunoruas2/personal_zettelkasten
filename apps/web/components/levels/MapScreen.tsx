@@ -9,7 +9,7 @@ import { useLevelActions } from './actions';
 import { DEFAULT_ACCENT, useLevelsEnv } from './LevelsContext';
 
 /**
- * Nível 3 · Mapa. Tocar numa bolinha consulta o zettel (entra na Mesa e vira
+ * Nível 3 · Mapa. Tocar numa cidade consulta o zettel (entra na Mesa e vira
  * o ativo) sem trocar o foco. No celular, uma faixa embaixo mostra o
  * selecionado e leva à Mesa.
  */

@@ -2,7 +2,7 @@
 
 Skills do agente para o **AZM — AI Zettelkasten Model** (zettel `202611181755066mhh`; backlog `20261120012236ujoy`). Usam só o MCP do Zettelkasten (`/api/mcp`, chave `zk_`) e funcionam em Claude e GitHub Copilot. O zettel é a fonte da verdade do modelo; se a skill divergir dele, o zettel vence.
 
-A cadeia de estudo é trilha → capítulo → (conceitos). Capítulo e conceito são o **mesmo tipo** `conteudo`; o capítulo só vira `hubnode` quando é separado em conceitos.
+A cadeia de estudo é cluster → trilha → capítulo → (conceitos). O `cluster` é um tema grande demais para uma trilha (ex.: Programação, Música): reúne trilhas e vira uma aba do Mapa. Capítulo e conceito são o **mesmo tipo** `conteudo`; o capítulo só vira `hubnode` quando é separado em conceitos.
 
 ## Skills
 
@@ -20,6 +20,7 @@ O agente **não cria nem edita tipos** (só a pessoa, no painel "Tipos de zettel
 
 | Tipo | Slug | `counts_progress` | Seção protegida | Níveis (chave) | Template |
 |---|---|---|---|---|---|
+| Cluster | `cluster` | não | — | — | visão geral com links para as trilhas |
 | Trilha | `trilha` | não | — | — | `## Plano` |
 | Conteúdo | `conteudo` | sim | `Minha síntese` | `iniciado` → `em-teste` → `internalizado` (`user_only`) | `## Captura` / `## Minha síntese` / `## Testes` |
 | Hubnode | `hubnode` | não | — | — | visão rasa com links |
@@ -42,7 +43,7 @@ Template do Conteúdo (literal):
 
 | Skill | Lê | Escreve |
 |---|---|---|
-| `azm-trilha` | trilhas, conteúdos | zettel `trilha` e capítulos `conteudo` vazios, sem nível |
+| `azm-trilha` | clusters, trilhas, conteúdos | zettel `trilha` (com o cluster como pai) e capítulos `conteudo` vazios, sem nível |
 | `azm-sessao` | trilha, capítulos e conceitos (`read_zettel`, `get_links`) | `## Captura`, nível `iniciado`/`em-teste`, conceitos novos, conversão em `hubnode` |
 | `azm-teste` | conceitos, testes anteriores | um `teste` por sessão (`create_zettel`) e a referência em `## Testes` dos conceitos (`edit_zettel`) |
 | `azm-pratica` | conceitos | zettel `pratica` ligado aos conceitos |

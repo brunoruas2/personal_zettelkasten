@@ -40,6 +40,7 @@ var snapshotTables = []snapshotTable{
 	{"drawing_refs", "user_id = ?"},
 	{"zettel_types", "user_id = ?"},
 	{"zettel_type_assignments", "user_id = ?"},
+	{"map_islands", "user_id = ?"},
 }
 
 // WriteUserSnapshot grava em dst um banco SQLite com o schema que a API cria

@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+import type { Link } from '../models/Link';
+import { buildAtlas, LOOSE_MAX, NO_CLUSTER, splitLoose, UNCLUSTERED_MAX, type AtlasInput } from './AtlasModel';
+
+const link = (s: string, t: string): Link => ({ sourceId: s, targetId: t });
+const up = (s: string, t: string): Link => ({ sourceId: s, targetId: t, type: 'parent-ref' });
+
+function run(links: Link[], types: Record<string, string> = {}, extra: Partial<AtlasInput> = {}, solo: string[] = []) {
+  const ids = [...new Set(links.flatMap((l) => [l.sourceId, l.targetId]).concat(Object.keys(types), solo))];
+  return buildAtlas({
+    zettels: ids.map((id) => ({ id, title: id })),
+    links,
+    typeOf: (id) => types[id],
+    ruleRoots: [],
+    order: new Map(),
+    ...extra,
+  });
+}
+const cities = (a: ReturnType<typeof run>) =>
+  a.clusters.flatMap((c) => c.islands.flatMap((i) => i.trunk.concat(i.children.map((k) => k.id))));
+
+describe('buildAtlas', () => {
+  it('segue a ordem do corpo da trilha', () => {
+    const a = run([up('t', 'c'), link('t', 'a'), link('t', 'b'), link('t', 'z')], { c: 'cluster', t: 'trilha' }, {
+      order: new Map([['t', ['z', 'a', 'b']]]),
+    });
+    expect(a.clusters).toHaveLength(1);
+    expect(a.clusters[0].islands[0]).toMatchObject({ key: 'i:t', kind: 'trail', trunk: ['z', 'a', 'b'] });
+  });
+
+  it('entra nas hub notes quando a trilha só cita hub notes', () => {
+    const links = [up('t', 'c'), link('t', 'h1'), link('t', 'h2')];
+    for (const h of ['h1', 'h2']) for (const n of [1, 2, 3]) links.push(link(h, `${h}-${n}`), up(`${h}-${n}`, h));
+    links.push(up('docker', 'h1'));
+    const a = run(links, { c: 'cluster', t: 'trilha', h1: 'hubnode', h2: 'hubnode' });
+    const i = a.clusters[0].islands[0];
+    expect(i.trunk).toEqual(['h1', 'h1-1', 'h1-2', 'h1-3', 'h2', 'h2-1', 'h2-2', 'h2-3']);
+    expect(i.children).toEqual([{ id: 'docker', parent: 'h1' }]);
+    expect(a.ordered).toEqual(['t', 'h1', 'h2']);
+  });
+
+  it('capítulo dividido em conceitos não vira seção', () => {
+    const links = [up('t', 'c'), link('t', 'a'), link('t', 'b'), link('t', 'd')];
+    for (const n of [1, 2, 3]) links.push(link('a', `k${n}`), up(`k${n}`, 'a'));
+    const i = run(links, { c: 'cluster', t: 'trilha' }).clusters[0].islands[0];
+    expect(i.trunk).toEqual(['a', 'b', 'd']);
+    expect(i.children.map((k) => k.parent)).toEqual(['a', 'a', 'a']);
+  });
+
+  it('cifra que cita a coleção e o cluster mora na coleção', () => {
+    const links = [link('cifras', 'musica')];
+    for (let n = 0; n < 9; n++) links.push(link(`s${n}`, 'musica'), link(`s${n}`, 'cifras'));
+    const a = run(links, { musica: 'cluster' });
+    expect(a.clusters[0].islands.map((i) => [i.key, i.kind, i.trunk.length])).toEqual([['i:cifras', 'family', 9]]);
+  });
+
+  it('família pequena fica em "Sem trilha"', () => {
+    const a = run([up('x', 'c'), up('y', 'x')], { c: 'cluster' });
+    expect(a.clusters[0].islands).toEqual([
+      { key: 'l:c', kind: 'loose', root: null, trunk: ['x'], children: [{ id: 'y', parent: 'x' }] },
+    ]);
+  });
+
+  it('ciclo de pais não trava e cada nota aparece uma vez', () => {
+    const a = run([up('a', 'b'), up('b', 'a'), up('x', 'y'), up('y', 'z'), up('z', 'x'), link('z', 'c')], { c: 'cluster' });
+    expect(cities(a).sort()).toEqual(['a', 'b', 'x', 'y', 'z']);
+  });
+
+  it('numa base qualquer, todas as notas aparecem uma única vez', () => {
+    const links: Link[] = [];
+    for (let n = 1; n < 300; n++) {
+      const t = (n * 7919 + 13) % 300;
+      links.push(n % 3 ? link(`n${n}`, `n${t % n}`) : up(`n${n}`, `n${t}`));
+    }
+    const a = run(links, { n1: 'cluster', n2: 'cluster', n3: 'trilha', n4: 'trilha' }, {}, ['solta']);
+    const names = a.clusters.flatMap((c) => [c.id, ...c.islands.map((i) => i.root)]).filter((x) => x && x !== NO_CLUSTER);
+    const seen = cities(a).concat(names as string[]).sort();
+    const ids = [...new Set(links.flatMap((l) => [l.sourceId, l.targetId]).concat('solta'))].sort();
+    expect(seen).toEqual(ids);
+  });
+
+  it('o pai sempre nasce antes do filho', () => {
+    const links = [up('b', 'a'), up('c', 'b'), up('d', 'c'), up('a', 'x')];
+    const i = run(links, { x: 'cluster' }).clusters[0].islands[0];
+    const born = new Set(i.trunk);
+    for (const c of i.children) {
+      expect(born.has(c.parent)).toBe(true);
+      born.add(c.id);
+    }
+  });
+
+  it('raiz de regra de cor vale como cluster só enquanto não tem tipo', () => {
+    const links = [up('a', 'r')];
+    expect(run(links, {}, { ruleRoots: ['r'] }).clusters.map((c) => c.id)).toEqual(['r']);
+    expect(run(links, { r: 'conteudo' }, { ruleRoots: ['r'] }).clusters.map((c) => c.id)).toEqual([NO_CLUSTER]);
+  });
+
+  it('trilha dentro de coleção sobe até o cluster', () => {
+    const a = run([up('t', 'col'), up('col', 'c'), link('t', 'x')], { c: 'cluster', t: 'trilha' });
+    expect(a.clusters).toHaveLength(1);
+    expect(a.clusters[0].islands.map((i) => i.key)).toEqual(['i:t', 'l:c']);
+  });
+
+  it('trilha sem capítulo aparece como cidade solta', () => {
+    const a = run([up('t', 'c')], { c: 'cluster', t: 'trilha' });
+    expect(a.clusters[0].islands).toEqual([{ key: 'l:c', kind: 'loose', root: null, trunk: ['t'], children: [] }]);
+  });
+
+  it('a aba "Sem cluster" fica com as mais recentes', () => {
+    const solo = Array.from({ length: UNCLUSTERED_MAX + 5 }, (_, i) => `z${String(i).padStart(4, '0')}`);
+    const c = run([], {}, {}, solo).clusters[0];
+    expect(c.omitted).toBe(5);
+    expect(c.islands[0].trunk[0]).toBe('z0005');
+  });
+});
+
+describe('splitLoose', () => {
+  it('divide e mantém quem já tem lugar', () => {
+    const trunk = Array.from({ length: LOOSE_MAX + 10 }, (_, i) => `n${i}`);
+    const island = { key: 'l:c', kind: 'loose' as const, root: null, trunk, children: [] };
+    const first = splitLoose(island, () => undefined);
+    expect(first.map((i) => i.trunk.length)).toEqual([LOOSE_MAX, 10]);
+    const saved = new Map(first.map((i) => [i.key, Object.fromEntries(i.trunk.map((id) => [id, 1]))]));
+    const again = splitLoose({ ...island, trunk: ['novo', ...trunk] }, (k) => saved.get(k));
+    expect(again[0].trunk).toEqual(first[0].trunk);
+    expect(again[1].trunk).toContain('novo');
+  });
+});

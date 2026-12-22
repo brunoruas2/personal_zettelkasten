@@ -109,7 +109,7 @@ export function MemoryScreen() {
         <Win accent="#19f2ff" className="min-h-0 flex-1" label="Mesa vazia">
           <TitleBar>MESA — VAZIA</TitleBar>
           <p className="zk-display m-0 p-6 text-[length:calc(24px*var(--zk-read-scale,1))] text-zk-dim">
-            &gt; nada aberto. Toque numa bolinha do mapa ou numa conexão do foco.
+            &gt; nada aberto. Toque numa cidade do mapa ou numa conexão do foco.
           </p>
         </Win>
       </div>

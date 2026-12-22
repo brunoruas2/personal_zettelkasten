@@ -15,6 +15,7 @@ import (
 	"github.com/brunofullstack/zettelkasten/api/internal/auth"
 	"github.com/brunofullstack/zettelkasten/api/internal/drawings"
 	"github.com/brunofullstack/zettelkasten/api/internal/images"
+	"github.com/brunofullstack/zettelkasten/api/internal/islands"
 	"github.com/brunofullstack/zettelkasten/api/internal/models"
 	"github.com/brunofullstack/zettelkasten/api/internal/types"
 	"github.com/brunofullstack/zettelkasten/api/internal/zettel"
@@ -42,6 +43,8 @@ type Handler struct {
 	drawingQuota int64
 	// Tipos de zettel e atribuições: opcionais (ver WithTypes em types.go).
 	types *types.Repository
+	// Ilhas do Mapa: opcionais (ver WithIslands em islands.go).
+	islands *islands.Repository
 	// Snapshot SQLite: opcional (ver WithSnapshot em sqlite.go). snapshotTmp
 	// vazio = os.TempDir().
 	snapshotDB  string
@@ -87,6 +90,9 @@ type exportPayload struct {
 	// mesmo motivo; backup sem os campos importa e os zettels ficam sem tipo.
 	Types           []types.Type       `json:"types,omitempty"`
 	TypeAssignments []types.Assignment `json:"type_assignments,omitempty"`
+	// Ilhas do Mapa (posição das cidades). Backup sem o campo importa e o
+	// aparelho gera o mapa.
+	MapIslands []islands.Island `json:"map_islands,omitempty"`
 }
 
 // GET /api/backup/export?key=<64-hex-char-key>
@@ -149,6 +155,7 @@ func (h *Handler) exportJSONForUser(w http.ResponseWriter, userID string) {
 		Drawings:        h.drawingManifest(userID),
 		Types:           h.typesForExport(userID),
 		TypeAssignments: h.assignmentsForExport(userID),
+		MapIslands:      h.islandsForExport(userID),
 	}
 
 	date := time.Now().Format("2006-01-02")
@@ -247,6 +254,7 @@ func (h *Handler) importJSON(w http.ResponseWriter, r *http.Request) {
 		h.syncDrawingRefs(userID, z.ID, z.Body)
 	}
 	errs = append(errs, h.importTypes(userID, payload.Types, payload.TypeAssignments)...)
+	errs = append(errs, h.importIslands(userID, payload.MapIslands)...)
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]any{

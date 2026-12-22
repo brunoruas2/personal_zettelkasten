@@ -5,19 +5,19 @@ import { seedBodyWithParent } from '@zettelkasten/core';
 import { useZettelStore } from '../../store/useZettelStore';
 import { useMapData, type MapData } from './useMapData';
 
-/** Cor padrão de janela/bolinha sem cluster configurado (ciano do tema). */
+/** Cor padrão de janela de zettel sem ilha (ciano do tema). */
 export const DEFAULT_ACCENT = '#19f2ff';
 /** Janela em edição. */
 export const EDIT_ACCENT = '#ffb000';
 
 /**
- * O que as telas dos níveis compartilham: dados do mapa (posições, cores de
- * cluster), cor por zettel, resolução de `[[título]]` e se o aparelho é
+ * O que as telas dos níveis compartilham: dados do mapa (ilhas e cores
+ * delas), cor por zettel, resolução de `[[título]]` e se o aparelho é
  * celular. Montado uma vez em `Levels`.
  */
 export interface LevelsEnv {
   data: MapData;
-  /** Cor do cluster do zettel (ou o ciano do tema). */
+  /** Cor da ilha do zettel no mapa (ou o ciano do tema). */
   accentOf: (id: string) => string;
   /** `[[título]]` → id, sem caixa (mesma regra do `findByTitle`). */
   resolveTitle: (title: string) => string | undefined;
@@ -77,26 +77,19 @@ export function LevelsEnvProvider({ children }: { children: ReactNode }) {
   const isMobile = useIsMobile();
   const isLandscape = useLandscapeShort();
   const createZettel = useZettelStore((s) => s.createZettel);
+  const zettels = useZettelStore((s) => s.zettels);
 
   const idByTitle = useMemo(() => {
-    const zs = useZettelStore.getState().zettels;
     const m = new Map<string, string>();
-    for (const z of zs) {
+    for (const z of zettels) {
       const k = z.title.trim().toLowerCase();
       if (!m.has(k)) m.set(k, z.id);
     }
     return m;
-    // `data.metas` muda junto com o índice; os não posicionados entram pelo store.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data]);
+  }, [zettels]);
 
-  const accentOf = useCallback(
-    (id: string) => {
-      const idx = data.indexById.get(id);
-      return (idx !== undefined ? data.nebula[idx] : null) ?? DEFAULT_ACCENT;
-    },
-    [data],
-  );
+  const { colorOf } = data;
+  const accentOf = useCallback((id: string) => colorOf.get(id) ?? DEFAULT_ACCENT, [colorOf]);
 
   const resolveTitle = useCallback((title: string) => idByTitle.get(title.trim().toLowerCase()), [idByTitle]);
 

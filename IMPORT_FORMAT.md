@@ -25,6 +25,7 @@ O mesmo formato é produzido por `GET /api/export/json` e por
 | `zettels` | array | sim | As notas. Ver abaixo. |
 | `links` | array | não | **Ignorado na importação.** Ver [Links](#links). |
 | `types` | array | não | Tipos de zettel cadastrados (template, seções protegidas, níveis). Ver [Tipos](#tipos). |
+| `map_islands` | array | não | Posição das cidades no Mapa: `[{ "id", "data": { "v": 1, "x", "y", "c": { "<zettel>": [x, y, conexões] } }, "updated_at" }]`. Ao converter de outro app, **omita**: o aparelho gera o mapa. |
 | `type_assignments` | array | não | Tipo e nível de cada zettel. Ver [Tipos](#tipos). |
 
 Limite de corpo da requisição: **50 MB**. Para cofres maiores, divida em vários arquivos —

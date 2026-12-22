@@ -5,7 +5,7 @@ import type { Zettel, ZettelMeta, Link } from '@zettelkasten/core';
 import type { ZettelController } from '@zettelkasten/core';
 import { syncService } from '../lib/sync'
 import { searchZettels } from '../lib/searchZettels';
-import { getNodeColorRules, saveNodeColorRules, type NodeColorRule } from '../lib/graphColors';
+import { getNodeColorRules, getSavedExcludedTags, saveExcludedTags, saveNodeColorRules, type NodeColorRule } from '../lib/graphColors';
 import { dropAssignment } from '../lib/typeSync';
 import { downloadBodies } from '../lib/bodySync';
 import { clearBodyCache, invalidateBody, setCachedBody } from '../lib/bodyCache';
@@ -19,11 +19,14 @@ interface ZettelStore {
   activeTag: string | null;
   graphExcludedTags: string[];
   graphNodeColors: NodeColorRule[];
+  /** Tags ocultas já conhecidas (guardadas, vindas do servidor ou dadas como indisponíveis). */
+  graphSettingsReady: boolean;
 
   setController: (controller: ZettelController) => void;
   setActiveTag: (tag: string | null) => void;
   setGraphExcludedTags: (tags: string[]) => void;
   setGraphNodeColors: (rules: NodeColorRule[]) => void;
+  markGraphSettingsReady: () => void;
   loadAll: () => Promise<void>;
   search: (query: string) => Promise<void>;
   createZettel: (data: Pick<Zettel, 'title' | 'body' | 'tags'>) => Promise<Zettel>;
@@ -38,12 +41,17 @@ export const useZettelStore = create<ZettelStore>((set, get) => ({
   isLoading: true,
   controller: null,
   activeTag: null,
-  graphExcludedTags: [],
+  graphExcludedTags: getSavedExcludedTags() ?? [],
   graphNodeColors: getNodeColorRules(),
+  graphSettingsReady: getSavedExcludedTags() !== null,
 
   setController: (controller) => set({ controller }),
   setActiveTag: (tag) => set({ activeTag: tag }),
-  setGraphExcludedTags: (tags) => set({ graphExcludedTags: tags }),
+  setGraphExcludedTags: (tags) => {
+    saveExcludedTags(tags);
+    set({ graphExcludedTags: tags });
+  },
+  markGraphSettingsReady: () => set({ graphSettingsReady: true }),
   setGraphNodeColors: (rules) => {
     saveNodeColorRules(rules);
     set({ graphNodeColors: rules });

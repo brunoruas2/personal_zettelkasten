@@ -66,8 +66,8 @@ go run ./cmd/createuser/main.go -username <name> -password <password> -role memb
 ### Features
 
 - Markdown notes with **wiki links** (`[[note title]]`) and inline autocomplete
-- **Connection map** — a radial tree per cluster (Canvas 2D), root at the center and one ring
-  per link distance, with cross links lit on hover
+- **Connection map** — one archipelago per cluster (Canvas 2D): each study trail is an island,
+  each note a city sized by its connections, and islands grow outward as you write
 - **Offline-first** — notes live in IndexedDB and the service worker pre-caches every route,
   so the whole vault is available with no network
 - Automatic sync with the backend (timestamp delta, server wins conflicts)
@@ -285,8 +285,8 @@ go run ./cmd/createuser/main.go -username <nome> -password <senha> -role member
 ### Funcionalidades
 
 - Notas em Markdown com **wiki links** (`[[título da nota]]`) e autocomplete inline
-- **Mapa de conexões** — uma árvore radial por cluster (Canvas 2D), raiz no centro e um anel por
-  distância em links, com ligações cruzadas acesas no hover
+- **Mapa de conexões** — um arquipélago por cluster (Canvas 2D): cada trilha é uma ilha, cada nota
+  é uma cidade com área pelo número de conexões, e as ilhas crescem para fora conforme você escreve
 - **Offline-first** — as notas vivem no IndexedDB; o service worker pré-cacheia todas as
   rotas, então o cofre inteiro fica disponível sem rede
 - Sync automático com o backend (delta por timestamp, servidor vence conflitos)

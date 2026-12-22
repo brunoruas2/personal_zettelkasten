@@ -247,7 +247,7 @@ func migrate(db *sql.DB) error {
 		DROP INDEX IF EXISTS idx_reviews_due;
 		DROP TABLE IF EXISTS reviews;
 
-		-- Posições fixas do Mapa removidas: o layout é calculado no aparelho.
+		-- Posições soltas do Mapa antigo: descartadas. O Mapa atual usa map_islands.
 		DROP INDEX IF EXISTS idx_positions_synced;
 		DROP TABLE IF EXISTS positions;
 
@@ -292,6 +292,19 @@ func migrate(db *sql.DB) error {
 		CREATE INDEX IF NOT EXISTS idx_type_assign_synced ON zettel_type_assignments(user_id, synced_at);
 		CREATE INDEX IF NOT EXISTS idx_type_assign_type ON zettel_type_assignments(user_id, type_id, level)
 			WHERE deleted_at IS NULL;
+
+		-- Ilhas do Mapa: a posição das cidades (zettels), uma linha por ilha. O
+		-- desenho depende da ordem em que as notas nasceram, por isso é gravado.
+		-- Mesmos relógios dos tipos: updated_at (LWW) e synced_at (cursor).
+		CREATE TABLE IF NOT EXISTS map_islands (
+			user_id    TEXT NOT NULL,
+			id         TEXT NOT NULL,
+			data       TEXT NOT NULL,
+			updated_at INTEGER NOT NULL,
+			synced_at  INTEGER NOT NULL,
+			PRIMARY KEY (user_id, id)
+		);
+		CREATE INDEX IF NOT EXISTS idx_map_islands_synced ON map_islands(user_id, synced_at);
 	`)
 	return err
 }
