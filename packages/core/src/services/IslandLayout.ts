@@ -266,6 +266,41 @@ export function citiesOf(data: MapIslandData): City[] {
   return Object.entries(data.c).map(([id, [x, y, deg]]) => ({ id, x, y, deg }));
 }
 
+/** Diferença entre dois estados da mesma ilha, em ids. */
+export interface IslandDiff {
+  /** Só no depois. */
+  born: string[];
+  /** Só no antes. */
+  left: string[];
+  /** Nos dois, com mais conexões no depois. */
+  grew: string[];
+  /** Nos dois, com menos conexões no depois. */
+  lost: string[];
+}
+
+/** O que mudou entre `before` e `after`; `null` se nada mudou. Posição não conta. */
+export function islandDiff(before: City[], after: City[]): IslandDiff | null {
+  const old = new Map(before.map((c) => [c.id, c.deg]));
+  const now = new Set(after.map((c) => c.id));
+  const ids = (list: City[]) => list.map((c) => c.id);
+  const d: IslandDiff = {
+    born: ids(after.filter((c) => !old.has(c.id))),
+    left: ids(before.filter((c) => !now.has(c.id))),
+    grew: ids(after.filter((c) => c.deg > (old.get(c.id) ?? Infinity))),
+    lost: ids(after.filter((c) => c.deg < (old.get(c.id) ?? -Infinity))),
+  };
+  return d.born.length + d.left.length + d.grew.length + d.lost.length > 0 ? d : null;
+}
+
+/**
+ * `before` como se as notas apagadas nunca tivessem existido: sem elas e sem as
+ * conexões que elas levaram. Apagar nota não é notícia no aviso do mapa.
+ */
+export function withoutDeleted(before: City[], after: City[], known: (id: string) => boolean): City[] {
+  const now = new Map(after.map((c) => [c.id, c.deg]));
+  return before.filter((c) => known(c.id)).map((c) => ({ ...c, deg: Math.min(c.deg, now.get(c.id) ?? c.deg) }));
+}
+
 // --- arquipélago: onde cada ilha fica ---
 
 export interface IslandBody {

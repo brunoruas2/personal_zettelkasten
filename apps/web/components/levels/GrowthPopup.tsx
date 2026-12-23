@@ -21,7 +21,7 @@ const TEXT = 'text-[length:calc(18px*var(--zk-read-scale,1))]';
 const short = (s: string) => (s.length > 34 ? `${s.slice(0, 33)}…` : s);
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** Aviso de crescimento no canto inferior direito, com o antes e o depois. */
+/** Aviso de mudança na ilha, no canto inferior direito, com o antes e o depois. */
 export function GrowthPopup() {
   const growth = useAtlasStore((s) => s.growth);
   const dismiss = useAtlasStore((s) => s.dismissGrowth);
@@ -71,23 +71,45 @@ function Card({ growth: g, onClose }: { growth: Growth; onClose: () => void }) {
   const titleOf = (id: string) => short(zettels.find((z) => z.id === id)?.title.trim() || 'Sem título');
 
   const r = useMemo(() => report(g), [g]);
-  const name = g.island.root ? titleOf(g.island.root) : 'Sem trilha';
+  const islandName = (root: string | null) => (root ? titleOf(root) : 'Sem trilha');
+  const name = islandName(g.island.root);
+
+  /** Quem entrou, num texto por tipo de chegada. */
+  const arrivals = (): string[] => {
+    const newborn = g.born.filter((id) => g.origins.get(id) === 'new');
+    const others = g.born.filter((id) => !newborn.includes(id));
+    const out: string[] = [];
+    if (newborn.length === 1) out.push(`«${titleOf(newborn[0])}» nasceu em ${name}.`);
+    else if (newborn.length > 1) out.push(`${newborn.length} cidades nasceram em ${name}.`);
+    if (others.length === 1) {
+      const from = g.origins.get(others[0]);
+      const origin = from && from !== 'new' ? islandName(from.root) : null;
+      out.push(
+        origin && origin !== name
+          ? `«${titleOf(others[0])}» veio de ${origin} para ${name}.`
+          : `«${titleOf(others[0])}» entrou em ${name}.`,
+      );
+    } else if (others.length > 1) out.push(`${others.length} cidades entraram em ${name}.`);
+    return out;
+  };
 
   const lines: string[] = [];
   if (g.before.length === 0) lines.push(`Nova ilha «${name}» com ${plural(g.after.length, 'cidade', 'cidades')}.`);
   else {
-    if (g.born.length === 1) lines.push(`«${titleOf(g.born[0])}» nasceu em ${name}.`);
-    else if (g.born.length > 1) lines.push(`${g.born.length} cidades nasceram em ${name}.`);
+    lines.push(...arrivals());
+    if (g.left.length === 1) lines.push(`«${titleOf(g.left[0])}» saiu de ${name}.`);
+    else if (g.left.length > 1) lines.push(`${g.left.length} cidades saíram de ${name}.`);
     if (r.main) {
       const area = r.mainPct > 0 ? ` e +${r.mainPct}% de área` : '';
       lines.push(`«${titleOf(r.main)}» tem agora ${plural(r.mainDeg, 'conexão', 'conexões')}${area}.`);
     }
     if (r.islandPct > 0) lines.push(`A ilha cresceu ${r.islandPct}%.`);
+    else if (r.islandPct < 0) lines.push(`A ilha encolheu ${-r.islandPct}%.`);
     if (r.pushed > 0) {
       lines.push(`${plural(r.pushed, 'cidade empurrada', 'cidades empurradas')}, no máximo ${r.far.toLocaleString('pt-BR')} cidade de distância.`);
     }
   }
-  if (r.main && r.kids >= SUGGEST_AT) lines.push(`Com ${r.kids} filhos, ela já pode virar uma trilha. A decisão é sua.`);
+  if (r.gained && r.kids >= SUGGEST_AT) lines.push(`Com ${r.kids} filhos, ela já pode virar uma trilha. A decisão é sua.`);
 
   const look = () => {
     const id = g.born[0] ?? r.main ?? g.after[0]?.id;
@@ -99,7 +121,7 @@ function Card({ growth: g, onClose }: { growth: Growth; onClose: () => void }) {
   };
 
   return (
-    <Win accent={g.color} label="A ilha cresceu">
+    <Win accent={g.color} label="A ilha mudou">
       <TitleBar onClose={onClose}>{name.toUpperCase()}</TitleBar>
       <div className="p-3">
         <div className="flex gap-2">
@@ -135,7 +157,9 @@ function Shot({
 }) {
   const geo = useMemo(() => (cities.length ? islandGeometry(g.island.key, cities) : null), [cities, g.island.key]);
   const roads = useMemo(() => islandRoads(g.island, cities), [cities, g.island]);
-  const born = new Set(g.born);
+  // Âmbar: quem entrou, no depois; quem saiu, no antes, e o lugar vago no depois.
+  const hot = new Set(after ? (g.before.length > 0 ? g.born : []) : g.left);
+  const vacant = after ? g.before.filter((c) => g.left.includes(c.id)) : [];
   return (
     <figure className="m-0 min-w-0 flex-1">
       <svg role="img" aria-label={`Ilha ${after ? 'depois' : 'antes'}`} viewBox={box} className="block h-[130px] w-full border border-zk-line bg-zk-inset" preserveAspectRatio="xMidYMid meet">
@@ -144,18 +168,21 @@ function Shot({
             <path d={geo.shallow} fill="#06131b" stroke="#16414f" strokeWidth={2} />
             <path d={geo.land} fill="#0a1a22" stroke={g.color} strokeWidth={4} />
             {cities.map((c, i) => {
-              const isNew = after && born.has(c.id) && g.before.length > 0;
+              const isHot = hot.has(c.id);
               return (
                 <path
                   key={c.id}
                   d={geo.cells[i]}
-                  fill={isNew ? '#ffb000' : c.id === main ? tint(g.color, 0.32) : '#12222c'}
-                  stroke={isNew ? '#ffb000' : c.id === main ? g.color : '#3d6d7c'}
+                  fill={isHot ? '#ffb000' : c.id === main ? tint(g.color, 0.32) : '#12222c'}
+                  stroke={isHot ? '#ffb000' : c.id === main ? g.color : '#3d6d7c'}
                   strokeWidth={2}
                 />
               );
             })}
             <path d={roads} fill="none" stroke="#cfe9ee" strokeOpacity={0.5} strokeWidth={2} strokeDasharray="4 4" />
+            {vacant.map((c) => (
+              <circle key={c.id} cx={c.x} cy={c.y} r={cityRadius(c.deg)} fill="none" stroke="#ffb000" strokeWidth={3} strokeDasharray="8 6" />
+            ))}
           </>
         )}
       </svg>
@@ -165,7 +192,7 @@ function Shot({
 }
 
 /** O que mudou, em números para o texto, e a caixa comum aos dois desenhos. */
-function report({ island, before, after, born, grew }: Growth) {
+function report({ island, before, after, born, left, grew, lost }: Growth) {
   const all = before.concat(after);
   const pad = 40;
   const minX = Math.min(...all.map((c) => c.x - cityRadius(c.deg))) - pad;
@@ -176,9 +203,11 @@ function report({ island, before, after, born, grew }: Growth) {
 
   const parentOf = new Map(island.children.map((c) => [c.id, c.parent]));
   const old = new Map(before.map((c) => [c.id, c]));
-  // Protagonista: o pai de quem nasceu; senão quem ganhou conexão.
+  // Protagonista: o pai de quem entrou; senão quem ganhou conexão; senão quem
+  // perdeu (se alguém saiu, a notícia é a saída).
   const parent = born.map((id) => parentOf.get(id)).find((p) => p !== undefined && old.has(p));
-  const main = parent ?? grew.find((id) => old.has(id)) ?? null;
+  const gained = parent ?? grew[0] ?? null;
+  const main = gained ?? (left.length === 0 ? (lost[0] ?? null) : null);
 
   const pct = (a: number, b: number) => (a > 0 ? Math.round((b / a - 1) * 100) : 0);
   let mainPct = 0;
@@ -199,6 +228,7 @@ function report({ island, before, after, born, grew }: Growth) {
   return {
     box,
     main,
+    gained: gained !== null,
     mainPct,
     mainDeg: after.find((c) => c.id === main)?.deg ?? 0,
     islandPct,

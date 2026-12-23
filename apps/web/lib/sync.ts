@@ -115,9 +115,50 @@ class SyncService {
     this.saveQueue(q)
   }
 
+  // --- Escritas locais que o servidor ainda não confirmou ---
+
+  /** Envios em voo por zettel. */
+  private inFlight = new Map<string, number>()
+  private trackers = new Set<Set<string>>()
+
+  /**
+   * Começa a anotar os zettels com criação ou edição local não confirmada: os
+   * da fila, os em voo e os que forem enviados até `stop()`, que devolve os ids.
+   * Uma resposta do servidor pedida nesse intervalo pode não conhecer essas edições.
+   */
+  trackLocalWrites(): { stop: () => Set<string> } {
+    const ids = new Set(this.inFlight.keys())
+    this.trackers.add(ids)
+    const addQueued = () => {
+      for (const op of this.getQueue()) if (op.op !== 'delete') ids.add(op.payload.id)
+    }
+    addQueued()
+    return {
+      stop: () => {
+        this.trackers.delete(ids)
+        addQueued()
+        return ids
+      },
+    }
+  }
+
   // --- Push: local write → server (fire-and-forget from store) ---
 
   async push(op: SyncOp): Promise<void> {
+    if (op.op === 'delete') return this.deliver(op)
+    const { id } = op.payload
+    this.trackers.forEach((t) => t.add(id))
+    this.inFlight.set(id, (this.inFlight.get(id) ?? 0) + 1)
+    try {
+      await this.deliver(op)
+    } finally {
+      const left = this.inFlight.get(id)! - 1
+      if (left > 0) this.inFlight.set(id, left)
+      else this.inFlight.delete(id)
+    }
+  }
+
+  private async deliver(op: SyncOp): Promise<void> {
     if (!navigator.onLine) {
       this.enqueue(op)
       this.setStatus('offline')

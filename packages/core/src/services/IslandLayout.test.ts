@@ -7,8 +7,10 @@ import {
   driftIslands,
   findHome,
   islandBody,
+  islandDiff,
   reconcileIsland,
   toIslandData,
+  withoutDeleted,
   type City,
   type IslandBody,
 } from './IslandLayout';
@@ -120,5 +122,38 @@ describe('geometria e arquipélago', () => {
       }),
     );
     expect(closest).toBeGreaterThan(38);
+  });
+});
+
+describe('islandDiff', () => {
+  const city = (id: string, deg = 1, x = 0): City => ({ id, x, y: 0, deg });
+
+  it('separa quem entrou, saiu, ganhou e perdeu conexão', () => {
+    const before = [city('sai'), city('ganha', 2), city('perde', 3), city('igual')];
+    const after = [city('ganha', 3), city('perde', 2), city('igual'), city('entra')];
+    expect(islandDiff(before, after)).toEqual({ born: ['entra'], left: ['sai'], grew: ['ganha'], lost: ['perde'] });
+  });
+
+  it('ligar e desligar em seguida não deixa saldo, mesmo com cidades empurradas', () => {
+    const island = { ...make(6), children: [{ id: 'x', parent: 'n2' }] };
+    const linked = (id: string) => (id === 'n2' ? 3 : 2);
+    const start = reconcileIsland(make(6), () => 2, null).cities;
+    const on = reconcileIsland(island, linked, toIslandData(start, 0, 0)).cities;
+    expect(islandDiff(start, on)).toEqual({ born: ['x'], left: [], grew: ['n2'], lost: [] });
+    const off = reconcileIsland(make(6), () => 2, toIslandData(on, 0, 0)).cities;
+    expect(islandDiff(on, off)).toEqual({ born: [], left: ['x'], grew: [], lost: ['n2'] });
+    expect(islandDiff(start, off)).toBeNull();
+  });
+
+  it('ilha nova: todas entraram', () => {
+    expect(islandDiff([], [city('a'), city('b')])?.born).toEqual(['a', 'b']);
+  });
+
+  it('nota apagada não conta, nem a conexão que ela levou', () => {
+    const before = [city('apagada'), city('pai', 3), city('outra')];
+    const after = [city('pai', 2)];
+    const known = (id: string) => id !== 'apagada';
+    // `outra` saiu de fato; o pai só perdeu a conexão com a apagada.
+    expect(islandDiff(withoutDeleted(before, after, known), after)).toEqual({ born: [], left: ['outra'], grew: [], lost: [] });
   });
 });

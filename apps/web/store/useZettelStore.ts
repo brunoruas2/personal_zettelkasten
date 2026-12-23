@@ -90,9 +90,10 @@ export const useZettelStore = create<ZettelStore>((set, get) => ({
     if (!controller) throw new Error('Controller not initialized');
     const zettel = await controller.create(data);
     setCachedBody(zettel.id, zettel.body, zettel.bodyLen);
-    await loadAll();
-    // Push to server in background — enqueued if offline
+    // Push to server in background — enqueued if offline. Antes do loadAll: um
+    // pull em andamento precisa saber que os links desta nota são locais.
     syncService.push({ op: 'create', payload: zettel }).catch(() => {});
+    await loadAll();
     return zettel;
   },
 

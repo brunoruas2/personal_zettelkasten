@@ -1,16 +1,49 @@
 import { create } from 'zustand'
-import type { AtlasIsland, City } from '@zettelkasten/core'
+import { islandDiff, withoutDeleted, type AtlasIsland, type City, type IslandDiff } from '@zettelkasten/core'
 
-/** Crescimento de uma ilha: alimenta o aviso com antes e depois. */
-export interface Growth {
+/** Ilha de onde uma nota veio. `root` nulo = ilha de notas soltas. */
+export interface Origin {
+  key: string
+  root: string | null
+}
+
+/** Mudança gravada numa ilha. */
+export interface IslandChange {
   cluster: string
   island: AtlasIsland
   color: string
   before: City[]
   after: City[]
-  /** Cidades que nasceram e cidades que ganharam conexão. */
-  born: string[]
-  grew: string[]
+  /** Origem de quem entrou: `new` = nota recém-criada; `null` = desconhecida. */
+  origins: Map<string, Origin | 'new' | null>
+  /** Houve nota apagada nesta rodada: o que ela levou não vira aviso. */
+  erased: boolean
+}
+
+/** Aviso pendente: o primeiro "antes", o último "depois" e o saldo entre eles. */
+export type Growth = IslandChange & IslandDiff
+
+/** Rodada de um cluster: o que mudou e as ilhas que ele ainda tem. */
+export interface AtlasRound {
+  cluster: string
+  keys: Set<string>
+  changes: IslandChange[]
+  known: (id: string) => boolean
+}
+
+/** Última ilha de onde cada nota saiu nesta sessão. */
+const departed = new Map<string, Origin>()
+
+/**
+ * De onde veio a nota que apareceu na ilha `key`. Trocar o pai no editor pode
+ * virar duas gravações, com parada numa ilha solta: a ilha com nome ganha dela.
+ */
+export function originOf(id: string, key: string, stored: Origin | undefined): Origin | null {
+  const pending = useAtlasStore.getState().growth.find((g) => g.island.key !== key && g.left.includes(id))
+  if (pending) return { key: pending.island.key, root: pending.island.root }
+  if (stored?.root) return stored
+  const last = departed.get(id)
+  return last && last.key !== key ? last : (stored ?? null)
 }
 
 const TRAFFIC_KEY = 'zettel_map_traffic'
@@ -39,7 +72,7 @@ interface AtlasState {
   setHub: (id: string | null) => void
   setPanel: (open: boolean) => void
   toggleTraffic: () => void
-  addGrowth: (list: Growth[]) => void
+  addGrowth: (round: AtlasRound) => void
   dismissGrowth: (key: string) => void
 }
 
@@ -68,15 +101,21 @@ export const useAtlasStore = create<AtlasState>((set, get) => ({
     }
     set({ traffic })
   },
-  addGrowth: (list) => {
-    if (list.length === 0) return
-    // Mudanças seguidas na mesma ilha viram um aviso: o primeiro "antes" e o último "depois".
-    const next = new Map(get().growth.map((g) => [g.island.key, g]))
-    for (const g of list) {
-      const prev = next.get(g.island.key)
-      const born = [...new Set([...(prev?.born ?? []), ...g.born])]
-      const grew = [...new Set([...(prev?.grew ?? []), ...g.grew])].filter((id) => !born.includes(id))
-      next.set(g.island.key, { ...g, before: prev?.before ?? g.before, born, grew })
+  addGrowth: ({ cluster, keys, changes, known }) => {
+    const cur = get().growth
+    // Ilha que deixou de existir leva o aviso dela.
+    const kept = cur.filter((g) => g.cluster !== cluster || keys.has(g.island.key))
+    if (changes.length === 0 && kept.length === cur.length) return
+    const next = new Map(kept.map((g) => [g.island.key, g]))
+    for (const c of changes) {
+      const { key, root } = c.island
+      for (const id of islandDiff(c.before, c.after)?.left ?? []) departed.set(id, { key, root })
+      const prev = next.get(key)
+      const first = prev?.before ?? c.before
+      const before = c.erased ? withoutDeleted(first, c.after, known) : first
+      const diff = islandDiff(before, c.after)
+      if (diff) next.set(key, { ...c, ...diff, before, origins: new Map([...c.origins, ...(prev?.origins ?? [])]) })
+      else next.delete(key)
     }
     set({ growth: [...next.values()] })
   },

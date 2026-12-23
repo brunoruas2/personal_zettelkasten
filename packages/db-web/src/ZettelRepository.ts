@@ -274,11 +274,14 @@ export class ZettelRepository implements IZettelRepository {
     });
   }
 
-  async replaceAllLinks(links: Link[]): Promise<void> {
+  /** Troca a tabela inteira. Os links de saída dos ids em `keep` ficam os locais. */
+  async replaceAllLinks(links: Link[], keep: ReadonlySet<string> = new Set()): Promise<void> {
     await db.transaction('rw', db.links, async () => {
+      const local = keep.size > 0 ? await db.links.where('sourceId').anyOf([...keep]).toArray() : [];
+      const next = links.filter((l) => !keep.has(l.sourceId)).concat(local);
       await db.links.clear();
-      if (links.length > 0) {
-        await db.links.bulkAdd(links);
+      if (next.length > 0) {
+        await db.links.bulkAdd(next);
       }
     });
   }

@@ -32,16 +32,23 @@ async function pullAll(): Promise<void> {
     },
   );
 
-  // Sync links — pull bypasses _syncLinks(), so we replace the whole table
-  const res = await api.get('/api/links');
-  if (res.ok) {
-    const serverLinks: { source_id: string; target_id: string; type?: string }[] = await res.json();
-    const links: Link[] = serverLinks.map((l) =>
-      l.type === 'parent-ref'
-        ? { sourceId: l.source_id, targetId: l.target_id, type: 'parent-ref' }
-        : { sourceId: l.source_id, targetId: l.target_id },
-    );
-    await repo.replaceAllLinks(links);
+  // Sync links — pull bypasses _syncLinks(), so we replace the whole table.
+  // Nota com edição local ainda não confirmada mantém os links daqui: a resposta
+  // pode ser de antes da edição, e traria de volta uma ligação já removida.
+  const writes = syncService.trackLocalWrites();
+  try {
+    const res = await api.get('/api/links');
+    if (res.ok) {
+      const serverLinks: { source_id: string; target_id: string; type?: string }[] = await res.json();
+      const links: Link[] = serverLinks.map((l) =>
+        l.type === 'parent-ref'
+          ? { sourceId: l.source_id, targetId: l.target_id, type: 'parent-ref' }
+          : { sourceId: l.source_id, targetId: l.target_id },
+      );
+      await repo.replaceAllLinks(links, writes.stop());
+    }
+  } finally {
+    writes.stop();
   }
 
   // Desenhos: pull por manifesto (silencioso; nunca interrompe a sincronização).

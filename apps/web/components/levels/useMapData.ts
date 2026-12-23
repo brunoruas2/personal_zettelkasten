@@ -28,7 +28,7 @@ import { useZettelStore } from '../../store/useZettelStore';
 import { useTypesStore } from '../../store/useTypesStore';
 import { useLevelsStore } from '../../store/useLevelsStore';
 import { useIslandsStore } from '../../store/useIslandsStore';
-import { useAtlasStore, type Growth } from '../../store/useAtlasStore';
+import { originOf, useAtlasStore, type IslandChange, type Origin } from '../../store/useAtlasStore';
 import { saveIslands } from '../../lib/islandSync';
 
 /** Ilha pronta para desenhar. `x`/`y` = posição-base gravada (sem a deriva). */
@@ -118,6 +118,13 @@ interface Cited {
 }
 
 const versionOf = (z: ZettelMeta) => `${z.bodyAt}:${z.updatedAt}`;
+
+/** Nota criada há menos que isto "nasce" na ilha; mais antiga, "entra" ou "vem de" outra. */
+const NEWBORN_MS = 10 * 60_000;
+
+/** Ids da última rodada e se alguma nota sumiu desde a última rodada completa. */
+let lastKnown: Set<string> | null = null;
+let deletion = false;
 
 /** Uma rodada de reconciliação por vez: a próxima lê o que a anterior gravou. */
 let queue: Promise<void> = Promise.resolve();
@@ -240,6 +247,8 @@ export function useMapData(): MapData {
     if (!ready) return;
     let off = false;
     const known = new Set(zettels.map((z) => z.id));
+    if (lastKnown && [...lastKnown].some((id) => !known.has(id))) deletion = true;
+    lastKnown = known;
     const metas = new Map(zettels.map((z) => [z.id, z]));
     const ordered = new Set(atlas.ordered);
     const degree = (id: string) => atlas.degree.get(id) ?? 0;
@@ -259,6 +268,26 @@ export function useMapData(): MapData {
     const titleOf = (i: AtlasIsland) => (i.root ? (metas.get(i.root)?.title ?? '') : LOOSE_TITLE);
 
     const work = async () => {
+      // Onde cada nota estava gravada no começo da rodada, em qualquer cluster.
+      const start = useIslandsStore.getState().islands;
+      let homes: Map<string, Origin> | null = null;
+      const homeOf = (id: string) => {
+        if (!homes) {
+          homes = new Map();
+          for (const c of atlas.clusters) {
+            for (const i of islandsOf(c, (k) => start.get(k))) {
+              for (const city of Object.keys(start.get(i.key)?.c ?? {})) homes.set(city, { key: i.key, root: i.root });
+            }
+          }
+        }
+        return homes.get(id);
+      };
+      const arrival = (id: string, key: string): Origin | 'new' | null => {
+        const from = originOf(id, key, homeOf(id));
+        const recent = Date.now() - (metas.get(id)?.createdAt ?? 0) < NEWBORN_MS;
+        return recent && !from?.root ? 'new' : from;
+      };
+
       for (const cluster of atlas.clusters) {
         if (off) return;
         const stored = useIslandsStore.getState().islands;
@@ -269,13 +298,21 @@ export function useMapData(): MapData {
         if (!mapped && list.some((i) => orderOf(i) === 'loading')) continue;
 
         const saves: { id: string; data: MapIslandData }[] = [];
-        const growth: Growth[] = [];
+        const changes: IslandChange[] = [];
         const placed: IslandBody[] = [];
         const nextDrafts = new Map<string, MapIslandData>();
         const colorOf = (i: AtlasIsland) => (i.root ? islandColor(i, cluster, rules) : LOOSE_COLOR);
-        const grown = (i: AtlasIsland, before: City[], r: { cities: City[]; born: string[]; grew: string[] }) => {
-          if (!mapped || (before.length === 0 && drafts.has(i.key)) || (r.born.length === 0 && r.grew.length === 0)) return;
-          growth.push({ cluster: cluster.id, island: i, color: colorOf(i), before, after: r.cities, born: r.born, grew: r.grew });
+        const note = (i: AtlasIsland, before: City[], r: { cities: City[]; born: string[] }) => {
+          if (!mapped || (before.length === 0 && drafts.has(i.key))) return;
+          changes.push({
+            cluster: cluster.id,
+            island: i,
+            color: colorOf(i),
+            before,
+            after: r.cities,
+            origins: new Map(r.born.map((id) => [id, arrival(id, i.key)])),
+            erased: deletion || before.some((c) => !known.has(c.id)),
+          });
         };
 
         const fresh: AtlasIsland[] = [];
@@ -290,7 +327,7 @@ export function useMapData(): MapData {
             const r = reconcileIsland(i, degree, rec, (id) => known.has(id));
             if (r.changed) {
               saves.push({ id: i.key, data: toIslandData(r.cities, rec.x, rec.y) });
-              grown(i, citiesOf(rec), r);
+              note(i, citiesOf(rec), r);
               cities = r.cities;
             }
           }
@@ -319,13 +356,19 @@ export function useMapData(): MapData {
             continue;
           }
           saves.push({ id: i.key, data });
-          grown(i, [], { cities, born, grew: [] });
+          note(i, [], { cities, born });
         }
         if (off) return;
         await saveIslands(saves);
-        useAtlasStore.getState().addGrowth(growth);
+        useAtlasStore.getState().addGrowth({
+          cluster: cluster.id,
+          keys: new Set(list.map((i) => i.key)),
+          changes,
+          known: (id) => known.has(id),
+        });
         if (nextDrafts.size > 0) setDrafts((cur) => new Map([...cur, ...nextDrafts]));
       }
+      if (!off) deletion = false;
     };
     queue = queue.then(work).catch((err) => console.error('[mapa]', err));
     return () => {
