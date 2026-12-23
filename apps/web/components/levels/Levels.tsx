@@ -80,7 +80,7 @@ function useRootReadingScale() {
 function LevelsInner() {
   useLevelsSync();
   useRootReadingScale();
-  const { isMobile, isLandscape } = useLevelsEnv();
+  const { isMobile, isLandscape, data } = useLevelsEnv();
   const editing = useLevelsStore((s) => s.editing);
   const actions = useLevelActions();
   const [search, setSearch] = useState<SearchFilters | null>(null);
@@ -219,6 +219,7 @@ function LevelsInner() {
           <SearchModal
             initial={search}
             canFly={() => true}
+            placeOf={(id) => data.placeOf.get(id)}
             onClose={() => setSearch(null)}
             onFly={(id) => {
               setSearch(null);

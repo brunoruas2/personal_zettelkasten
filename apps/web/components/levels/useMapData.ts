@@ -69,8 +69,15 @@ export interface MapData {
   tabOf: Map<string, string>;
   /** Cor da ilha do zettel; ausente = cor padrão. */
   colorOf: Map<string, string>;
+  /** Onde a nota mora: a ilha ou, se ela não tem nome ou é a própria nota, o cluster. */
+  placeOf: Map<string, Place>;
   /** Tipos, ilhas e tags ocultas já lidos: o atlas é confiável. */
   ready: boolean;
+}
+
+export interface Place {
+  name: string;
+  color: string;
 }
 
 /** Cores das ilhas sem regra. Sem ciano, âmbar nem magenta: são reservadas. */
@@ -329,7 +336,9 @@ export function useMapData(): MapData {
   }, [ready, atlas, cited, open, tab, remoteVersion]);
 
   // --- visão para o desenho ---
-  const { tabOf, colorOf } = useMemo(() => {
+  const { tabOf, colorOf, placeOf } = useMemo(() => {
+    const titles = new Map(visible.map((z) => [z.id, z.title.trim() || 'Sem título']));
+    const placeOf = new Map<string, Place>();
     const tabOf = new Map<string, string>();
     const colorOf = new Map<string, string>();
     for (const c of atlas.clusters) {
@@ -344,10 +353,15 @@ export function useMapData(): MapData {
           if (!id) continue;
           tabOf.set(id, c.id);
           if (color) colorOf.set(id, color);
+          if (c.id === NO_CLUSTER) continue;
+          const named = i.root !== null && i.root !== id;
+          placeOf.set(id, { name: named ? titles.get(i.root!)! : c.title, color: color ?? LOOSE_COLOR });
         }
       }
     }
-    return { tabOf, colorOf };
+    return { tabOf, colorOf, placeOf };
+    // Os títulos entram pela assinatura do atlas.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [atlas, rules]);
 
   const clusters = useMemo<ClusterView[]>(() => {
@@ -384,7 +398,7 @@ export function useMapData(): MapData {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [atlas, islands, drafts, rules]);
 
-  return useMemo(() => ({ clusters, tabOf, colorOf, ready }), [clusters, tabOf, colorOf, ready]);
+  return useMemo(() => ({ clusters, tabOf, colorOf, placeOf, ready }), [clusters, tabOf, colorOf, placeOf, ready]);
 }
 
 /** Cor da regra da raiz; senão uma da paleta, pela ordem de criação no cluster. */

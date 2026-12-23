@@ -1,11 +1,10 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ZettelMeta } from '@zettelkasten/core';
+import { groupByMonth, inPeriod, monthAgo, parsePeriod, type ZettelMeta } from '@zettelkasten/core';
 import { useZettelStore } from '../../store/useZettelStore';
 import { typeInfoOf, useTypesStore } from '../../store/useTypesStore';
 import { searchZettels } from '../../lib/searchZettels';
-import { getRecentIds } from '../../lib/recentZettels';
 import { useZettelBody } from '../../hooks/useZettelBody';
 import { MarkdownRenderer } from '../MarkdownRenderer';
 import { TagChip } from './TagChip';
@@ -13,7 +12,11 @@ import type { RelatedItem } from '../../lib/related';
 
 const DEBOUNCE_MS = 200;
 const PREVIEW_DEBOUNCE_MS = 150;
-const RECENT_LIMIT = 60;
+/** Itens desenhados no início e a cada avanço da lista. */
+const PAGE = 100;
+/** Distância do fim (px / itens) que puxa a próxima página. */
+const NEAR_END_PX = 600;
+const NEAR_END_ITEMS = 20;
 
 export interface SearchFilters {
   tags?: string[];
@@ -23,10 +26,14 @@ export interface SearchFilters {
   levelKey?: string;
 }
 
-type Sort = 'relevance' | 'recent';
+type Sort = 'created' | 'edited' | 'relevance';
+
+const dayOf = (ms: number) => String(new Date(ms).getDate()).padStart(2, '0');
+const fullDate = (ms: number) => new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
 /**
- * Busca do app, em modal. Mesma cadeia de busca do app (`searchZettels`);
+ * Busca do app, em modal. Sem texto, é a linha do tempo da base, por mês de
+ * criação; digitar filtra. Mesma cadeia de busca do app (`searchZettels`);
  * filtros e ordenação são aplicados no cliente sobre o resultado. A prévia
  * carrega o corpo de um zettel por vez, com espera na troca de seleção — segurar
  * ↓ não carrega um corpo por tecla.
@@ -40,6 +47,7 @@ export function SearchModal({
   onFocus,
   onTag,
   relatedOf,
+  placeOf,
 }: {
   initial: SearchFilters;
   canFly: (id: string) => boolean;
@@ -50,6 +58,8 @@ export function SearchModal({
   onTag?: (tag: string) => void;
   /** Relacionados do zettel da prévia (tags, 2º grau, proximidade). */
   relatedOf?: (id: string) => RelatedItem[];
+  /** Onde a nota mora no Mapa (ilha ou cluster). */
+  placeOf?: (id: string) => { name: string; color: string } | undefined;
   /** Ctrl+Enter: modo foco no resultado. */
   onFocus: (id: string) => void;
 }) {
@@ -59,13 +69,14 @@ export function SearchModal({
   const excludedTags = useZettelStore((s) => s.graphExcludedTags);
 
   const [query, setQuery] = useState('');
+  const { period, text } = useMemo(() => parsePeriod(query), [query]);
   const [found, setFound] = useState<ZettelMeta[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [tags, setTags] = useState<string[]>(initial.tags ?? []);
   const [orphansOnly, setOrphansOnly] = useState(false);
   const [inboxOnly, setInboxOnly] = useState(false);
   const [includeHidden, setIncludeHidden] = useState(false);
-  const [sort, setSort] = useState<Sort>('recent');
+  const [sort, setSort] = useState<Sort>('created');
   const [typeId, setTypeId] = useState(initial.typeId ?? '');
   const [levelKey, setLevelKey] = useState<string | null>(initial.levelKey ?? null);
   const types = useTypesStore((s) => s.types);
@@ -73,6 +84,7 @@ export function SearchModal({
   const assignments = useTypesStore((s) => s.assignments);
   const [tagMenu, setTagMenu] = useState(false);
   const [selected, setSelected] = useState(0);
+  const [limit, setLimit] = useState(PAGE);
   const [previewId, setPreviewId] = useState<string | null>(null);
   // Já debounced pela troca de `previewId`; recalcula se o índice ou os links mudam.
   const related = useMemo(
@@ -84,6 +96,8 @@ export function SearchModal({
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const genRef = useRef(0);
+  /** A seleção veio do teclado: só ela rola a lista. */
+  const byKeyRef = useRef(false);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -113,24 +127,9 @@ export function SearchModal({
     return [...counts.entries()].sort((a, b) => b[1] - a[1]);
   }, [zettels]);
 
-  const recents = useMemo(() => {
-    const out: ZettelMeta[] = [];
-    const seen = new Set<string>();
-    for (const id of getRecentIds()) {
-      const z = byId.get(id);
-      if (z && !seen.has(id)) {
-        out.push(z);
-        seen.add(id);
-      }
-    }
-    const rest = zettels.filter((z) => !seen.has(z.id)).sort((a, b) => b.updatedAt - a.updatedAt);
-    return [...out, ...rest].slice(0, RECENT_LIMIT);
-  }, [zettels, byId]);
-
   // Busca com debounce; resposta fora de ordem é descartada pelo contador.
   useEffect(() => {
-    const q = query.trim();
-    if (!q) {
+    if (!text) {
       genRef.current++;
       setFound(null);
       setLoading(false);
@@ -141,7 +140,7 @@ export function SearchModal({
     setLoading(true);
     const t = setTimeout(async () => {
       try {
-        const res = await searchZettels(controller, q);
+        const res = await searchZettels(controller, text);
         if (genRef.current === gen) setFound(res);
       } catch {
         if (genRef.current === gen) setFound([]);
@@ -150,17 +149,18 @@ export function SearchModal({
       }
     }, DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [query, controller]);
+  }, [text, controller]);
 
   const excluded = useMemo(() => new Set(excludedTags), [excludedTags]);
   const isHidden = (z: ZettelMeta) => z.tags.some((t) => excluded.has(t));
 
+  // Sem texto não há relevância.
+  const order: Sort = sort === 'relevance' && !text ? 'created' : sort;
+  const dateOf = (z: ZettelMeta) => (order === 'edited' ? z.updatedAt : z.createdAt);
+
   const results = useMemo(() => {
-    // Sem filtro de texto mas com filtro de tag/avulso/sem lugar: parte da base
-    // inteira, não só dos recentes.
-    const filtering = tags.length > 0 || orphansOnly || inboxOnly || !!typeId;
-    let list = found ?? (filtering ? zettels : recents);
-    list = list.filter((z) => {
+    const list = (found ?? zettels).filter((z) => {
+      if (period && !inPeriod(z.createdAt, period)) return false;
       if (!includeHidden && isHidden(z)) return false;
       if (tags.length && !tags.every((t) => z.tags.includes(t))) return false;
       if (inboxOnly && !z.tags.includes('inbox')) return false;
@@ -172,14 +172,30 @@ export function SearchModal({
       }
       return true;
     });
-    if (sort === 'recent' || (!found && filtering)) list = [...list].sort((a, b) => b.updatedAt - a.updatedAt);
-    return list;
+    return order === 'relevance' ? list : list.sort((a, b) => dateOf(b) - dateOf(a));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [found, zettels, recents, tags, orphansOnly, inboxOnly, includeHidden, sort, neighbors, excluded, typeId, levelKey, assignments]);
+  }, [found, zettels, period, tags, orphansOnly, inboxOnly, includeHidden, order, neighbors, excluded, typeId, levelKey, assignments]);
 
-  useEffect(() => setSelected(0), [results]);
+  /** Meses com o índice do primeiro item; relevância é um grupo só, sem cabeçalho. */
+  const sections = useMemo(() => {
+    if (order === 'relevance') return [{ key: 'all', head: null, items: results, start: 0 }];
+    let start = 0;
+    return groupByMonth(results, dateOf).map((g) => {
+      const section = { key: g.key, head: `${g.key} · ${monthAgo(g)} · ${g.items.length}`, items: g.items, start };
+      start += g.items.length;
+      return section;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [results, order]);
 
-  const current = results[selected];
+  // Consulta, filtro ou ordem nova recomeça do topo. Um sync em segundo plano, não.
+  useEffect(() => {
+    setSelected(0);
+    setLimit(PAGE);
+    listRef.current?.scrollTo({ top: 0 });
+  }, [found, period, tags, orphansOnly, inboxOnly, includeHidden, order, typeId, levelKey]);
+
+  const current = results[Math.min(selected, results.length - 1)];
 
   useEffect(() => {
     const id = current?.id ?? null;
@@ -188,6 +204,8 @@ export function SearchModal({
   }, [current?.id]);
 
   useEffect(() => {
+    if (!byKeyRef.current) return;
+    byKeyRef.current = false;
     listRef.current?.querySelector(`[data-index="${selected}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [selected]);
 
@@ -201,7 +219,11 @@ export function SearchModal({
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       if (results.length === 0) return;
-      setSelected((i) => Math.min(results.length - 1, Math.max(0, i + (e.key === 'ArrowDown' ? 1 : -1))));
+      const next = Math.min(results.length - 1, Math.max(0, selected + (e.key === 'ArrowDown' ? 1 : -1)));
+      if (next === selected) return;
+      byKeyRef.current = true;
+      setSelected(next);
+      if (next >= limit - NEAR_END_ITEMS) setLimit(limit + PAGE);
     } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
       if (current) onFocus(current.id);
@@ -224,7 +246,8 @@ export function SearchModal({
           ref={inputRef}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Buscar"
+          placeholder="Texto ou mês (2025.10)"
+          aria-label="Buscar por texto ou mês"
           className="min-w-0 flex-1 bg-transparent text-base text-[#e6e9f0] outline-none placeholder:text-[#6f7787]"
         />
         <span className="shrink-0 text-xs text-[#6f7787]">
@@ -317,53 +340,80 @@ export function SearchModal({
         <button type="button" className={chip(includeHidden)} onClick={() => setIncludeHidden((v) => !v)}>
           Incluir ocultos
         </button>
-        <button
-          type="button"
-          className={`${chip(false)} ml-auto`}
-          onClick={() => setSort((s) => (s === 'relevance' ? 'recent' : 'relevance'))}
+        <select
+          aria-label="Ordem"
+          value={order}
+          onChange={(e) => setSort(e.target.value as Sort)}
+          className={`${chip(false)} ml-auto bg-transparent`}
         >
-          {sort === 'relevance' ? 'Relevância' : 'Recentes primeiro'} ▾
-        </button>
+          <option value="created" className="bg-[#0e121a]">Criação</option>
+          <option value="edited" className="bg-[#0e121a]">Edição</option>
+          <option value="relevance" disabled={!text} className="bg-[#0e121a]">Relevância</option>
+        </select>
       </div>
 
       <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[22rem_minmax(0,1fr)]">
-        <div ref={listRef} className="min-h-0 overflow-y-auto overscroll-contain border-white/10 lg:border-r">
+        <div
+          ref={listRef}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            if (limit < results.length && el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_END_PX) setLimit(limit + PAGE);
+          }}
+          className="min-h-0 overflow-y-auto overscroll-contain border-white/10 lg:border-r"
+        >
           {results.length === 0 ? (
             <p className="px-5 py-10 text-center text-sm text-[#6f7787]">{loading ? 'Buscando…' : 'Nenhum resultado.'}</p>
           ) : (
-            results.map((z, idx) => {
-              const degree = neighbors.get(z.id)?.size ?? 0;
-              const hidden = isHidden(z);
-              const ti = typeInfoOf({ typeById, assignments }, z.id);
-              return (
-                <button
-                  key={z.id}
-                  type="button"
-                  data-index={idx}
-                  onMouseEnter={() => setSelected(idx)}
-                  onClick={() => act(z)}
-                  className={`block w-full border-l-2 px-5 py-2.5 text-left ${
-                    idx === selected ? 'border-brand bg-brand/10' : 'border-transparent hover:bg-white/5'
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="truncate font-newsreader text-[15px] text-[#e6e9f0]">{z.title || 'Sem título'}</span>
-                    {degree === 0 && <Badge>avulso</Badge>}
-                    {hidden && <Badge>oculto</Badge>}
-                    {ti && (
-                      <Badge>
-                        {ti.type.icon} {ti.type.name}
-                        {ti.level ? ` · ${ti.level.emoji ?? ''} ${ti.level.label}` : ''}
-                      </Badge>
-                    )}
-                  </div>
-                  <div className="mt-0.5 truncate text-xs text-[#6f7787]">
-                    {z.tags.length ? z.tags.map((t) => `#${t}`).join(' ') : 'sem tags'}
-                    {degree > 0 && ` · ${degree} ${degree === 1 ? 'conexão' : 'conexões'}`}
-                  </div>
-                </button>
-              );
-            })
+            sections.map((s) => s.start < limit && (
+              <section key={s.key} aria-label={s.head ?? 'Resultados'}>
+                {s.head && (
+                  <h3 className="sticky top-0 z-[1] m-0 border-b border-white/10 bg-[#0e121a] px-5 py-1.5 text-xs font-normal text-[#8b93a3]">{s.head}</h3>
+                )}
+                {s.items.slice(0, limit - s.start).map((z, n) => {
+                  const idx = s.start + n;
+                  const place = placeOf?.(z.id);
+                  const degree = neighbors.get(z.id)?.size ?? 0;
+                  const hidden = isHidden(z);
+                  const ti = typeInfoOf({ typeById, assignments }, z.id);
+                  return (
+                    <button
+                      key={z.id}
+                      type="button"
+                      data-index={idx}
+                      onMouseEnter={() => setSelected(idx)}
+                      onClick={() => act(z)}
+                      className={`block w-full scroll-mt-10 border-l-2 px-5 py-2.5 text-left ${
+                        idx === selected ? 'border-brand bg-brand/10' : 'border-transparent hover:bg-white/5'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="shrink-0 text-xs tabular-nums text-[#8b93a3]">{order === 'relevance' ? fullDate(z.createdAt) : dayOf(dateOf(z))}</span>
+                        <span className="min-w-0 truncate font-newsreader text-[15px] text-[#e6e9f0]">{z.title || 'Sem título'}</span>
+                        {degree === 0 && <Badge>avulso</Badge>}
+                        {hidden && <Badge>oculto</Badge>}
+                        {ti && (
+                          <Badge>
+                            {ti.type.icon} {ti.type.name}
+                            {ti.level ? ` · ${ti.level.emoji ?? ''} ${ti.level.label}` : ''}
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-2 text-xs text-[#6f7787]">
+                        {place && (
+                          <span className="max-w-[45%] shrink-0 truncate" style={{ color: place.color }}>
+                            {place.name}
+                          </span>
+                        )}
+                        <span className="min-w-0 truncate">
+                          {z.tags.length ? z.tags.map((t) => `#${t}`).join(' ') : 'sem tags'}
+                          {degree > 0 && ` · ${degree} ${degree === 1 ? 'conexão' : 'conexões'}`}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </section>
+            ))
           )}
         </div>
         <div className="hidden min-h-0 min-w-0 lg:block">
@@ -386,7 +436,7 @@ export function SearchModal({
 
       <div className="hidden shrink-0 items-center gap-4 border-t border-white/10 px-5 py-2 text-xs text-[#6f7787] lg:flex">
         <span>↑↓ navegar</span>
-        <span>↵ voar até</span>
+        <span>↵ abrir</span>
         <span>Ctrl ↵ focar</span>
         <span>Esc fechar</span>
         <button type="button" onClick={onClose} className="ml-auto hover:text-[#c9cfdb]">Fechar</button>

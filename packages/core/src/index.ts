@@ -36,3 +36,4 @@ export * from './models/MapIsland';
 export * from './services/AtlasModel';
 export * from './services/IslandLayout';
 export * from './services/IslandGeometry';
+export * from './services/Timeline';
