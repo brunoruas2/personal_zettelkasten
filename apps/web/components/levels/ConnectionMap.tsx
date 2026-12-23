@@ -9,9 +9,11 @@ import { useAtlasStore } from '../../store/useAtlasStore';
 import { useAgentActivityStore } from '../../store/useAgentActivityStore';
 import { assign, saveType } from '../../lib/typeSync';
 import { useReadingScale, zkFont } from '../../lib/readingFontSize';
+import { getSavedTwoColumns } from '../../lib/twoColumns';
 import { NeonButton } from '../zkos';
 import { useLevelsEnv } from './LevelsContext';
 import { MapPanel } from './MapPanel';
+import { createNote } from './newNote';
 import { drawLife, drawMap, NO_LEVEL, UNSTUDIED, type LabelBox, type Lit, type MapPaint } from './mapDraw';
 import { buildScene, buildTraffic, clampScale, fitView, type SceneIsland, type View } from './mapScene';
 
@@ -73,7 +75,7 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [query, setQuery] = useState('');
   const [sel, setSel] = useState(0);
-  const [typeError, setTypeError] = useState<string | null>(null);
+  const [clusterError, setClusterError] = useState<string | null>(null);
 
   const cluster = data.clusters.find((c) => c.id === wanted) ?? data.clusters[0];
   const tab = cluster?.id ?? null;
@@ -472,9 +474,11 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
 
-  // --- tipo cluster ---
-  const noClusterType = data.ready && !types.some((t) => t.slug === CLUSTER_SLUG);
-  const createClusterType = async () => {
+  // --- novo cluster ---
+  /** Id do tipo cluster; cria o tipo na primeira vez. */
+  const ensureClusterType = async (): Promise<string> => {
+    const existing = types.find((t) => t.slug === CLUSTER_SLUG);
+    if (existing) return existing.id;
     const res = await saveType({
       name: 'Cluster',
       icon: '🗺️',
@@ -484,14 +488,26 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
       levels: [],
       countsProgress: false,
     });
-    if (!res.ok) {
-      setTypeError(res.errors[0] ?? 'não foi possível criar o tipo');
-      return;
-    }
-    setTypeError(null);
+    if (!res.ok) throw new Error(res.errors[0]);
     // As raízes das regras de cor já valiam como cluster: ganham o tipo.
     for (const r of rules) {
       if (metaById.has(r.zettelId) && !useTypesStore.getState().assignments.has(r.zettelId)) await assign(r.zettelId, res.type.id);
+    }
+    return res.type.id;
+  };
+  const creatingRef = useRef(false);
+  /** Cria a nota do cluster e a abre no Foco, com o cursor no título. */
+  const createCluster = async () => {
+    if (creatingRef.current) return;
+    creatingRef.current = true;
+    setClusterError(null);
+    try {
+      await createNote({ explicitEdit: isMobile || getSavedTwoColumns(), typeId: await ensureClusterType() });
+    } catch (err) {
+      console.error('[mapa]', err);
+      setClusterError(`não foi possível criar o cluster${err instanceof Error && err.message ? `: ${err.message}` : ''}`);
+    } finally {
+      creatingRef.current = false;
     }
   };
 
@@ -531,14 +547,14 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
             </button>
           );
         })}
-        {noClusterType && (
+        {data.ready && (
           <button
             type="button"
-            onClick={() => void createClusterType()}
+            onClick={() => void createCluster()}
             className={`zk-display flex-none border-0 px-3 ${text}`}
             style={{ minHeight: isMobile ? 44 : 34, background: 'transparent', color: '#ffb000' }}
           >
-            + criar o tipo Cluster
+            + novo cluster
           </button>
         )}
       </div>
@@ -705,7 +721,7 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
         </div>
         {panel && <MapPanel scene={scene} hubs={hubs} isMobile={isMobile} onIsland={fitIsland} />}
         <div className={`zk-display pointer-events-none absolute bottom-2 left-3 max-w-[70%] text-zk-dim ${text}`}>
-          {typeError ? `> ${typeError}` : status}
+          {clusterError ? `> ${clusterError}` : status}
         </div>
       </div>
     </div>
