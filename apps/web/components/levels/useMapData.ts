@@ -69,7 +69,7 @@ export interface MapData {
   tabOf: Map<string, string>;
   /** Cor da ilha do zettel; ausente = cor padrão. */
   colorOf: Map<string, string>;
-  /** Onde a nota mora: a ilha ou, se ela não tem nome ou é a própria nota, o cluster. */
+  /** Onde a nota mora: a ilha ou, se ela não tem nome ou é a própria nota, o cluster. Ausente = sem cluster. */
   placeOf: Map<string, Place>;
   /** Tipos, ilhas e tags ocultas já lidos: o atlas é confiável. */
   ready: boolean;
@@ -345,6 +345,7 @@ export function useMapData(): MapData {
       const own = rules.find((r) => r.zettelId === c.id)?.color;
       if (c.id !== NO_CLUSTER) {
         tabOf.set(c.id, c.id);
+        placeOf.set(c.id, { name: 'Cluster', color: own ?? LOOSE_COLOR });
         if (own) colorOf.set(c.id, own);
       }
       for (const i of c.islands) {

@@ -218,13 +218,8 @@ function LevelsInner() {
         <AppModal title="Busca" onClose={() => setSearch(null)} wide>
           <SearchModal
             initial={search}
-            canFly={() => true}
-            placeOf={(id) => data.placeOf.get(id)}
+            placeOf={data.ready ? data.placeOf : undefined}
             onClose={() => setSearch(null)}
-            onFly={(id) => {
-              setSearch(null);
-              void actions.focus(id);
-            }}
             onOpen={(id) => {
               setSearch(null);
               void actions.focus(id);

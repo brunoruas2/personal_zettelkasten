@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { groupByMonth, inPeriod, monthAgo, parsePeriod, type ZettelMeta } from '@zettelkasten/core';
 import { useZettelStore } from '../../store/useZettelStore';
-import { typeInfoOf, useTypesStore } from '../../store/useTypesStore';
+import { typeInfoOf, useTypesStore, type ZettelTypeInfo } from '../../store/useTypesStore';
 import { searchZettels } from '../../lib/searchZettels';
 import { useZettelBody } from '../../hooks/useZettelBody';
 import { MarkdownRenderer } from '../MarkdownRenderer';
@@ -26,6 +26,16 @@ export interface SearchFilters {
   levelKey?: string;
 }
 
+const PREVIEW_KEY = 'zettel_search_preview';
+
+function savedPreview(): boolean {
+  try {
+    return localStorage.getItem(PREVIEW_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 type Sort = 'created' | 'edited' | 'relevance';
 
 const dayOf = (ms: number) => String(new Date(ms).getDate()).padStart(2, '0');
@@ -34,15 +44,14 @@ const fullDate = (ms: number) => new Date(ms).toLocaleDateString('pt-BR', { day:
 /**
  * Busca do app, em modal. Sem texto, é a linha do tempo da base, por mês de
  * criação; digitar filtra. Mesma cadeia de busca do app (`searchZettels`);
- * filtros e ordenação são aplicados no cliente sobre o resultado. A prévia
+ * filtros e ordenação são aplicados no cliente sobre o resultado. A prévia é
+ * opcional e só existe no desktop: ela
  * carrega o corpo de um zettel por vez, com espera na troca de seleção — segurar
  * ↓ não carrega um corpo por tecla.
  */
 export function SearchModal({
   initial,
-  canFly,
   onClose,
-  onFly,
   onOpen,
   onFocus,
   onTag,
@@ -50,16 +59,14 @@ export function SearchModal({
   placeOf,
 }: {
   initial: SearchFilters;
-  canFly: (id: string) => boolean;
   onClose: () => void;
-  onFly: (id: string) => void;
   onOpen: (id: string) => void;
   /** Tag da prévia: fecha a busca e liga o filtro de tag. */
   onTag?: (tag: string) => void;
   /** Relacionados do zettel da prévia (tags, 2º grau, proximidade). */
   relatedOf?: (id: string) => RelatedItem[];
-  /** Onde a nota mora no Mapa (ilha ou cluster). */
-  placeOf?: (id: string) => { name: string; color: string } | undefined;
+  /** Onde cada nota mora no Mapa (ilha ou cluster). Ausente enquanto o Mapa carrega. */
+  placeOf?: Map<string, { name: string; color: string }>;
   /** Ctrl+Enter: modo foco no resultado. */
   onFocus: (id: string) => void;
 }) {
@@ -86,6 +93,15 @@ export function SearchModal({
   const [selected, setSelected] = useState(0);
   const [limit, setLimit] = useState(PAGE);
   const [previewId, setPreviewId] = useState<string | null>(null);
+  const [preview, setPreview] = useState(savedPreview);
+  const togglePreview = () => {
+    setPreview(!preview);
+    try {
+      localStorage.setItem(PREVIEW_KEY, preview ? '0' : '1');
+    } catch {
+      // localStorage indisponível — vale só nesta abertura
+    }
+  };
   // Já debounced pela troca de `previewId`; recalcula se o índice ou os links mudam.
   const related = useMemo(
     () => (previewId && relatedOf ? relatedOf(previewId) : []),
@@ -178,10 +194,10 @@ export function SearchModal({
 
   /** Meses com o índice do primeiro item; relevância é um grupo só, sem cabeçalho. */
   const sections = useMemo(() => {
-    if (order === 'relevance') return [{ key: 'all', head: null, items: results, start: 0 }];
+    if (order === 'relevance') return [{ key: 'all', ago: null, items: results, start: 0 }];
     let start = 0;
     return groupByMonth(results, dateOf).map((g) => {
-      const section = { key: g.key, head: `${g.key} · ${monthAgo(g)} · ${g.items.length}`, items: g.items, start };
+      const section = { key: g.key, ago: monthAgo(g), items: g.items, start };
       start += g.items.length;
       return section;
     });
@@ -198,10 +214,10 @@ export function SearchModal({
   const current = results[Math.min(selected, results.length - 1)];
 
   useEffect(() => {
-    const id = current?.id ?? null;
+    const id = preview ? (current?.id ?? null) : null;
     const t = setTimeout(() => setPreviewId(id), PREVIEW_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [current?.id]);
+  }, [current?.id, preview]);
 
   useEffect(() => {
     if (!byKeyRef.current) return;
@@ -210,9 +226,7 @@ export function SearchModal({
   }, [selected]);
 
   const act = (z: ZettelMeta | undefined) => {
-    if (!z) return;
-    if (canFly(z.id)) onFly(z.id);
-    else onOpen(z.id);
+    if (z) onOpen(z.id);
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -238,21 +252,22 @@ export function SearchModal({
       on ? 'border-brand/60 bg-brand/20 text-[#e6e9f0]' : 'border-white/10 text-[#8b93a3] hover:bg-white/5'
     }`;
 
+  const count = `${results.length} ${text || period ? 'resultado' : 'nota'}${results.length === 1 ? '' : 's'}`;
+  const orderText = order === 'created' ? 'mais recente primeiro' : order === 'edited' ? 'editada há menos tempo primeiro' : 'mais relevante primeiro';
+
   return (
     <div className="flex h-full min-h-0 flex-col lg:h-[75vh]" onKeyDown={onKeyDown}>
-      <div className="flex shrink-0 items-center gap-3 border-b border-white/10 px-5 py-3">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="shrink-0 text-[#6f7787]"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <div className="shrink-0 px-5 pt-3">
+        <label htmlFor="zk-search" className="text-sm text-[#8b93a3]">Buscar por texto ou mês</label>
         <input
+          id="zk-search"
           ref={inputRef}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Texto ou mês (2025.10)"
-          aria-label="Buscar por texto ou mês"
-          className="min-w-0 flex-1 bg-transparent text-base text-[#e6e9f0] outline-none placeholder:text-[#6f7787]"
+          placeholder="ex.: patterns ou 2025.10"
+          autoComplete="off"
+          className="mt-1.5 block min-h-[48px] w-full border border-brand/60 bg-[#0e121a] px-3.5 text-xl text-[#e6e9f0] outline-none placeholder:text-[#6f7787]"
         />
-        <span className="shrink-0 text-xs text-[#6f7787]">
-          {loading ? 'buscando…' : `${results.length} resultado${results.length === 1 ? '' : 's'}`}
-        </span>
       </div>
 
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-white/10 px-5 py-2.5">
@@ -340,11 +355,14 @@ export function SearchModal({
         <button type="button" className={chip(includeHidden)} onClick={() => setIncludeHidden((v) => !v)}>
           Incluir ocultos
         </button>
+        <button type="button" aria-pressed={preview} className={`${chip(preview)} ml-auto hidden lg:block`} onClick={togglePreview}>
+          Prévia
+        </button>
         <select
           aria-label="Ordem"
           value={order}
           onChange={(e) => setSort(e.target.value as Sort)}
-          className={`${chip(false)} ml-auto bg-transparent`}
+          className={`${chip(false)} ml-auto bg-transparent lg:ml-0`}
         >
           <option value="created" className="bg-[#0e121a]">Criação</option>
           <option value="edited" className="bg-[#0e121a]">Edição</option>
@@ -352,94 +370,92 @@ export function SearchModal({
         </select>
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[22rem_minmax(0,1fr)]">
+      <div className={`grid min-h-0 flex-1 grid-cols-1 ${preview ? 'lg:grid-cols-[26rem_minmax(0,1fr)]' : ''}`}>
         <div
           ref={listRef}
           onScroll={(e) => {
             const el = e.currentTarget;
             if (limit < results.length && el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_END_PX) setLimit(limit + PAGE);
           }}
-          className="min-h-0 overflow-y-auto overscroll-contain border-white/10 lg:border-r"
+          className={`min-h-0 overflow-y-auto overscroll-contain px-5 ${preview ? 'border-white/10 lg:border-r' : ''}`}
         >
           {results.length === 0 ? (
             <p className="px-5 py-10 text-center text-sm text-[#6f7787]">{loading ? 'Buscando…' : 'Nenhum resultado.'}</p>
           ) : (
-            sections.map((s) => s.start < limit && (
-              <section key={s.key} aria-label={s.head ?? 'Resultados'}>
-                {s.head && (
-                  <h3 className="sticky top-0 z-[1] m-0 border-b border-white/10 bg-[#0e121a] px-5 py-1.5 text-xs font-normal text-[#8b93a3]">{s.head}</h3>
-                )}
-                {s.items.slice(0, limit - s.start).map((z, n) => {
-                  const idx = s.start + n;
-                  const place = placeOf?.(z.id);
-                  const degree = neighbors.get(z.id)?.size ?? 0;
-                  const hidden = isHidden(z);
-                  const ti = typeInfoOf({ typeById, assignments }, z.id);
-                  return (
-                    <button
-                      key={z.id}
-                      type="button"
-                      data-index={idx}
-                      onMouseEnter={() => setSelected(idx)}
-                      onClick={() => act(z)}
-                      className={`block w-full scroll-mt-10 border-l-2 px-5 py-2.5 text-left ${
-                        idx === selected ? 'border-brand bg-brand/10' : 'border-transparent hover:bg-white/5'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2">
-                        <span className="shrink-0 text-xs tabular-nums text-[#8b93a3]">{order === 'relevance' ? fullDate(z.createdAt) : dayOf(dateOf(z))}</span>
-                        <span className="min-w-0 truncate font-newsreader text-[15px] text-[#e6e9f0]">{z.title || 'Sem título'}</span>
-                        {degree === 0 && <Badge>avulso</Badge>}
-                        {hidden && <Badge>oculto</Badge>}
-                        {ti && (
-                          <Badge>
-                            {ti.type.icon} {ti.type.name}
-                            {ti.level ? ` · ${ti.level.emoji ?? ''} ${ti.level.label}` : ''}
-                          </Badge>
-                        )}
-                      </div>
-                      <div className="mt-0.5 flex items-center gap-2 text-xs text-[#6f7787]">
-                        {place && (
-                          <span className="max-w-[45%] shrink-0 truncate" style={{ color: place.color }}>
-                            {place.name}
-                          </span>
-                        )}
-                        <span className="min-w-0 truncate">
-                          {z.tags.length ? z.tags.map((t) => `#${t}`).join(' ') : 'sem tags'}
-                          {degree > 0 && ` · ${degree} ${degree === 1 ? 'conexão' : 'conexões'}`}
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </section>
-            ))
+            sections.map(
+              (s) =>
+                s.start < limit && (
+                  <section
+                    key={s.key}
+                    className={`border-b border-white/10 pb-3 last:border-b-0 ${s.ago === null ? 'pt-3' : preview ? '' : 'lg:grid lg:grid-cols-[130px_minmax(0,1fr)] lg:gap-x-5 lg:pt-3'}`}
+                  >
+                    {s.ago !== null && (
+                      <h3
+                        className={`sticky top-0 z-[1] m-0 flex items-baseline gap-2 bg-[#0e121a] py-2 text-2xl font-normal leading-none text-[#e6e9f0] ${
+                          preview ? '' : 'lg:top-3 lg:block lg:self-start lg:py-0'
+                        }`}
+                      >
+                        {s.key}
+                        <span className={`text-sm text-[#8b93a3] ${preview ? '' : 'lg:mt-1.5 lg:block'}`}>{s.ago}</span>
+                      </h3>
+                    )}
+                    <div className={`grid min-w-0 grid-cols-1 gap-1 ${preview ? '' : 'lg:grid-cols-2 lg:gap-x-4'}`}>
+                      {s.items.slice(0, limit - s.start).map((z, n) => {
+                        const idx = s.start + n;
+                        const place = placeOf?.get(z.id);
+                        return (
+                          <button
+                            key={z.id}
+                            type="button"
+                            data-index={idx}
+                            onMouseEnter={() => setSelected(idx)}
+                            onClick={() => onOpen(z.id)}
+                            className={`flex min-h-[44px] w-full min-w-0 scroll-mt-12 items-center gap-2.5 border px-2.5 py-1 text-left text-base leading-tight lg:min-h-0 ${
+                              idx === selected ? 'border-brand bg-brand/20' : 'border-white/10 bg-[#0e121a]'
+                            }`}
+                          >
+                            <span className="shrink-0 tabular-nums text-[#8b93a3]">{order === 'relevance' ? fullDate(z.createdAt) : dayOf(dateOf(z))}</span>
+                            <span className="min-w-0 flex-1 truncate text-[#e6e9f0]">{z.title.trim() || 'Sem título'}</span>
+                            {placeOf && (
+                              <span className="max-w-[45%] shrink-0 truncate uppercase text-[#6f7787]" style={place && { color: place.color }}>
+                                {place?.name ?? 'Sem cluster'}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ),
+            )
           )}
         </div>
-        <div className="hidden min-h-0 min-w-0 lg:block">
-          {previewId && byId.get(previewId) ? (
-            <Preview
-              meta={byId.get(previewId)!}
-              near={[...(neighbors.get(previewId) ?? [])].map((id) => byId.get(id)?.title).filter((t): t is string => !!t)}
-              canFly={canFly(previewId)}
-              onFly={() => onFly(previewId)}
-              onOpen={() => onOpen(previewId)}
-              onTag={onTag}
-              related={related}
-              onRelated={(id) => (canFly(id) ? onFly(id) : onOpen(id))}
-            />
-          ) : (
-            <p className="px-6 py-10 text-center text-sm text-[#6f7787]">Nenhum zettel selecionado.</p>
-          )}
-        </div>
+        {preview && (
+          <div className="hidden min-h-0 min-w-0 lg:block">
+            {previewId && byId.get(previewId) ? (
+              <Preview
+                meta={byId.get(previewId)!}
+                near={[...(neighbors.get(previewId) ?? [])].map((id) => byId.get(id)?.title).filter((t): t is string => !!t)}
+                degree={neighbors.get(previewId)?.size ?? 0}
+                hidden={isHidden(byId.get(previewId)!)}
+                typeInfo={typeInfoOf({ typeById, assignments }, previewId)}
+                onOpen={() => onOpen(previewId)}
+                onTag={onTag}
+                related={related}
+                onRelated={onOpen}
+              />
+            ) : (
+              <p className="px-6 py-10 text-center text-sm text-[#6f7787]">Nenhum zettel selecionado.</p>
+            )}
+          </div>
+        )}
       </div>
 
-      <div className="hidden shrink-0 items-center gap-4 border-t border-white/10 px-5 py-2 text-xs text-[#6f7787] lg:flex">
-        <span>↑↓ navegar</span>
-        <span>↵ abrir</span>
-        <span>Ctrl ↵ focar</span>
-        <span>Esc fechar</span>
-        <button type="button" onClick={onClose} className="ml-auto hover:text-[#c9cfdb]">Fechar</button>
+      <div className="flex shrink-0 items-center gap-4 border-t border-white/10 px-5 py-2 text-xs text-[#6f7787]">
+        <span aria-live="polite" className="uppercase">{loading ? 'buscando…' : `${count} · ${orderText}`}</span>
+        <span className="ml-auto hidden lg:inline">↑↓ navegar</span>
+        <span className="hidden lg:inline">↵ abrir</span>
+        <button type="button" onClick={onClose} className="hidden hover:text-[#c9cfdb] lg:inline">Fechar</button>
       </div>
     </div>
   );
@@ -460,8 +476,9 @@ function Badge({ children, tone }: { children: React.ReactNode; tone?: 'amber' }
 function Preview({
   meta,
   near,
-  canFly,
-  onFly,
+  degree,
+  hidden,
+  typeInfo,
   onOpen,
   onTag,
   related,
@@ -469,8 +486,9 @@ function Preview({
 }: {
   meta: ZettelMeta;
   near: string[];
-  canFly: boolean;
-  onFly: () => void;
+  degree: number;
+  hidden: boolean;
+  typeInfo: ZettelTypeInfo | null;
   onOpen: () => void;
   onTag?: (tag: string) => void;
   related: RelatedItem[];
@@ -488,15 +506,20 @@ function Preview({
           <button type="button" onClick={onOpen} className="rounded-lg border border-white/10 px-3 py-1 text-[#c9cfdb] hover:bg-white/5">
             Abrir
           </button>
-          {canFly && (
-            <button type="button" onClick={onFly} className="rounded-lg bg-brand px-3 py-1 font-medium text-white hover:opacity-90">
-              Voar até ↵
-            </button>
-          )}
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
         <h3 className="font-newsreader text-2xl font-medium text-[#f5f3ff]">{meta.title || 'Sem título'}</h3>
+        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+          <Badge>{degree === 0 ? 'avulso' : `${degree} ${degree === 1 ? 'conexão' : 'conexões'}`}</Badge>
+          {typeInfo && (
+            <Badge>
+              {typeInfo.type.icon} {typeInfo.type.name}
+              {typeInfo.level ? ` · ${typeInfo.level.emoji ?? ''} ${typeInfo.level.label}` : ''}
+            </Badge>
+          )}
+          {hidden && <Badge>oculto</Badge>}
+        </div>
         {meta.tags.length > 0 && (
           <div className="mt-1 flex flex-wrap gap-1.5 text-xs text-brand-light">
             {meta.tags.map((t) => (
