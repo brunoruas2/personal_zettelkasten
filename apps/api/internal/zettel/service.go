@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/brunofullstack/zettelkasten/api/internal/auth"
@@ -43,6 +44,8 @@ type Service struct {
 	types    *types.Repository
 	notifier Notifier
 	now      func() time.Time
+	// itemsMu põe em fila as ações dos visitantes de zettels públicos.
+	itemsMu sync.Mutex
 }
 
 func NewService(repo *Repository, imageRepo *images.Repository) *Service {

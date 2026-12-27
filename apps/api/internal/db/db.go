@@ -305,6 +305,16 @@ func migrate(db *sql.DB) error {
 			PRIMARY KEY (user_id, id)
 		);
 		CREATE INDEX IF NOT EXISTS idx_map_islands_synced ON map_islands(user_id, synced_at);
+
+		-- Link público de um zettel. Tabela própria: publicar não é editar (um
+		-- UPDATE em zettels avançaria updated_at). Revogar = apagar a linha.
+		CREATE TABLE IF NOT EXISTS public_links (
+			token      TEXT PRIMARY KEY,
+			user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			zettel_id  TEXT NOT NULL,
+			created_at INTEGER NOT NULL,
+			UNIQUE (user_id, zettel_id)
+		);
 	`)
 	return err
 }

@@ -218,3 +218,16 @@ func (r *Repository) SearchFTSFiltered(userID, match string, limit int, f TypeFi
 	defer rows.Close()
 	return scanRows(rows)
 }
+
+// UpdateBodyIf grava o corpo só se o zettel ainda está na versão `prev`.
+func (r *Repository) UpdateBodyIf(userID, id, body string, updatedAt, prev int64) (bool, error) {
+	res, err := r.db.Exec(`
+		UPDATE zettels SET body=?, updated_at=?
+		WHERE id=? AND user_id=? AND updated_at=? AND deleted_at IS NULL
+	`, body, updatedAt, id, userID, prev)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}

@@ -2,8 +2,9 @@
 
 import { EraserButton } from './EraserButton';
 import { PdfButton } from './PdfButton';
+import { PublicLinkButton, PublicLinkDialog, usePublicLink } from './PublicLink';
 import { TwoColumnsButton } from './TwoColumnsButton';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLevelsStore } from '../../store/useLevelsStore';
 import { useZettelStore } from '../../store/useZettelStore';
 import { useLinkIndex } from '../../hooks/useLinkIndex';
@@ -27,6 +28,8 @@ export function FocusScreen() {
   const actions = useLevelActions();
   const index = useLinkIndex();
   const twoColumns = useTwoColumns();
+  const publicLink = usePublicLink(focusId);
+  const [publicOpen, setPublicOpen] = useState(false);
 
   const trail = useLevelsStore((s) => s.trail);
   const linkCount = useMemo(() => (focusId ? index.neighbors(focusId).length : 0), [index, focusId]);
@@ -79,6 +82,7 @@ export function FocusScreen() {
           isMobile
             ? [
                 { label: twoColumns ? 'Uma coluna' : 'Duas colunas', onClick: toggleTwoColumns },
+                { label: publicLink.token ? 'Link público ✓' : 'Link público', onClick: () => setPublicOpen(true) },
                 { label: 'Exportar PDF', onClick: () => void actions.requestExport(focusId) },
                 { label: 'Apagar', onClick: () => void actions.requestDelete(focusId), danger: true },
               ]
@@ -88,6 +92,7 @@ export function FocusScreen() {
           focusEditing || isMobile ? undefined : (
             <div className="flex flex-none justify-end gap-2 border-t border-zk-line p-2">
               <TwoColumnsButton />
+              <PublicLinkButton published={!!publicLink.token} onClick={() => setPublicOpen(true)} />
               <PdfButton onClick={() => void actions.requestExport(focusId)} />
               <EraserButton onClick={() => void actions.requestDelete(focusId)} />
             </div>
@@ -95,6 +100,7 @@ export function FocusScreen() {
         }
         side={isMobile ? undefined : <ConnectionsColumn id={focusId} onOpen={(id) => void actions.focus(id)} />}
       />
+      {publicOpen && <PublicLinkDialog link={publicLink} onClose={() => setPublicOpen(false)} />}
     </div>
   );
 }

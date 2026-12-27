@@ -18,6 +18,7 @@ import (
 	"github.com/brunofullstack/zettelkasten/api/internal/islands"
 	mcpserver "github.com/brunofullstack/zettelkasten/api/internal/mcp"
 	"github.com/brunofullstack/zettelkasten/api/internal/portability"
+	"github.com/brunofullstack/zettelkasten/api/internal/public"
 	"github.com/brunofullstack/zettelkasten/api/internal/types"
 	"github.com/brunofullstack/zettelkasten/api/internal/zettel"
 	"github.com/go-chi/chi/v5"
@@ -82,6 +83,9 @@ func main() {
 		WithNotifier(events.ZettelNotifier{B: broker})
 	zettelHandler := zettel.NewHandlerWithService(zettelService)
 
+	// Link público de zettel: gestão com JWT, leitura e itens sem login.
+	publicHandler := public.NewHandler(public.NewRepository(database), zettelService)
+
 	portabilityHandler := portability.NewHandler(zettelRepo, authRepo, imageRepo).
 		WithDrawings(drawingRepo, drawingQuota).
 		WithTypes(typeRepo).
@@ -106,6 +110,13 @@ func main() {
 	r.With(timeout).Get("/api/backup/export", portabilityHandler.BackupExport)
 	// Export do relógio: chave de backup em Authorization: Bearer, pacote ZKW.
 	r.With(timeout).Get("/api/watch/export", portabilityHandler.WatchExport)
+
+	// Zettel público: SEM autenticação, o token é a credencial.
+	r.Group(func(r chi.Router) {
+		r.Use(timeout)
+		r.Get("/api/public/{token}", publicHandler.View)
+		r.Post("/api/public/{token}/ops", publicHandler.Ops)
+	})
 
 	// Tempo real (SSE): só JWT, sem timeout.
 	r.Group(func(r chi.Router) {
@@ -168,6 +179,11 @@ func main() {
 		r.Delete("/api/types/{id}", typeHandler.Delete)
 		r.Get("/api/type-assignments", typeHandler.ListAssignments)
 		r.Put("/api/type-assignments", typeHandler.PutAssignments)
+
+		// Publicar/revogar o link público: só JWT.
+		r.Get("/api/public-links/{id}", publicHandler.Status)
+		r.Put("/api/public-links/{id}", publicHandler.Publish)
+		r.Delete("/api/public-links/{id}", publicHandler.Revoke)
 
 		// Ilhas do Mapa: inline, só JWT.
 		r.Get("/api/map-islands", islandHandler.List)

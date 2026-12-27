@@ -1,0 +1,74 @@
+[
+  {
+    "name": "marca o item certo e preserva o resto",
+    "body": "# Mercado\n\n- [ ] Leite\n- [ ] Pão\n",
+    "ops": [{ "op": "set", "text": "Pão", "nth": 0, "checked": true }],
+    "want": "# Mercado\n\n- [ ] Leite\n- [x] Pão\n",
+    "rejected": 0
+  },
+  {
+    "name": "texto repetido usa a ocorrência",
+    "body": "- [ ] Ovo\n- [ ] Ovo",
+    "ops": [{ "op": "set", "text": "Ovo", "nth": 1, "checked": true }],
+    "want": "- [ ] Ovo\n- [x] Ovo",
+    "rejected": 0
+  },
+  {
+    "name": "set repetido não alterna e item inexistente é ignorado",
+    "body": "- [x] Café",
+    "ops": [
+      { "op": "set", "text": "Café", "nth": 0, "checked": true },
+      { "op": "set", "text": "Sal", "nth": 0, "checked": true }
+    ],
+    "want": "- [x] Café",
+    "rejected": 0
+  },
+  {
+    "name": "cerca de código não tem item",
+    "body": "```\n- [ ] Leite\n```\n- [ ] Leite",
+    "ops": [{ "op": "set", "text": "Leite", "nth": 0, "checked": true }],
+    "want": "```\n- [ ] Leite\n```\n- [x] Leite",
+    "rejected": 0
+  },
+  {
+    "name": "add entra depois do último item",
+    "body": "- [ ] Leite\n  - [ ] Integral\n\nObservação",
+    "ops": [{ "op": "add", "text": "  Arroz " }],
+    "want": "- [ ] Leite\n  - [ ] Integral\n- [ ] Arroz\n\nObservação",
+    "rejected": 0
+  },
+  {
+    "name": "add em corpo sem lista",
+    "body": "Compras",
+    "ops": [{ "op": "add", "text": "Leite" }],
+    "want": "Compras\n\n- [ ] Leite",
+    "rejected": 0
+  },
+  {
+    "name": "add em corpo vazio",
+    "body": "",
+    "ops": [{ "op": "add", "text": "Leite" }],
+    "want": "- [ ] Leite",
+    "rejected": 0
+  },
+  {
+    "name": "add duplicado não faz nada e add de marcado desmarca",
+    "body": "- [ ] Leite\n- [x] Pão",
+    "ops": [
+      { "op": "add", "text": "leite" },
+      { "op": "add", "text": "Pão" }
+    ],
+    "want": "- [ ] Leite\n- [ ] Pão",
+    "rejected": 0
+  },
+  {
+    "name": "add vazio é recusado e quebra de linha vira espaço",
+    "body": "",
+    "ops": [
+      { "op": "add", "text": "   " },
+      { "op": "add", "text": "a\nb" }
+    ],
+    "want": "- [ ] a b",
+    "rejected": 1
+  }
+]

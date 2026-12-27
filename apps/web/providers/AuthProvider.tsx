@@ -66,6 +66,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [handleAuthError]);
 
   useEffect(() => {
+    // Zettel público: a página não usa sessão (e um refresh falho não deve
+    // apagar o estado de quem tem conta neste aparelho).
+    if (window.location.pathname.startsWith('/publico/')) {
+      setIsLoading(false);
+      return;
+    }
     restoreSession();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

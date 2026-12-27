@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import type { Link } from '@zettelkasten/core';
 import { useZettelStore } from '../store/useZettelStore';
 import { useAuth } from './AuthProvider';
@@ -97,6 +98,8 @@ function runRealtimeCycle(events: RealtimeEvent[], loadAll: () => Promise<void>)
 
 export function DatabaseProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
+  // Zettel público: sem base local nem sincronização.
+  const isPublic = usePathname().startsWith('/publico/');
   const { setController, loadAll, setGraphExcludedTags, setGraphNodeColors, markGraphSettingsReady } = useZettelStore();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const setStatus = useSyncStore((s) => s.setStatus);
@@ -109,7 +112,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     // Wait for auth check to complete before initialising
-    if (authLoading) return;
+    if (authLoading || isPublic) return;
 
     // Request persistent storage so iOS doesn't evict IndexedDB under storage pressure
     if ('storage' in navigator && 'persist' in navigator.storage) {
@@ -268,6 +271,8 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading, isAuthenticated]);
+
+  if (isPublic) return <>{children}</>;
 
   if (!ready) {
     return (

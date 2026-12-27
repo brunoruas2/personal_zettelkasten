@@ -27,6 +27,10 @@ const ABC_SOUND_NOTES = (() => {
   return out;
 })();
 
+// HTML das páginas de zettel público (`/publico/<token>`), para abrirem sem rede.
+// Fora do prefixo do shell: o activate não o apaga. A página também grava aqui.
+const PUBLIC_CACHE = 'zettelkasten-public-v1';
+
 // Pre-cache the app shell on every SW install/update.
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -103,6 +107,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // API do zettel público: pelo mesmo caminho. O NetworkFirst do Workbox
+  // devolveria resposta velha sem rede, e a página acharia que está online.
+  if (new URL(request.url).pathname.startsWith('/api/public/')) {
+    event.stopImmediatePropagation();
+    return;
+  }
+
   // Notas do soundfont: cache-first; o que não veio no precache entra no primeiro uso.
   if (request.method === 'GET' && new URL(request.url).pathname.startsWith(ABC_SOUND_PREFIX)) {
     event.respondWith(
@@ -122,6 +133,30 @@ self.addEventListener('fetch', (event) => {
   const { pathname } = new URL(request.url);
   // Let API requests go through normally (they have their own error handling).
   if (pathname.startsWith('/api/')) return;
+
+  // Zettel público: offline devolve a própria página guardada, nunca o shell do app.
+  if (pathname.startsWith('/publico/')) {
+    event.respondWith(
+      fetch(request)
+        .then(async (response) => {
+          if (response.ok && response.type === 'basic' && !response.redirected) {
+            const cache = await caches.open(PUBLIC_CACHE);
+            cache.put(pathname, response.clone()).catch(() => undefined);
+          }
+          return response;
+        })
+        .catch(async () => {
+          const hit = await caches.match(pathname, { cacheName: PUBLIC_CACHE });
+          return (
+            hit ??
+            new Response('<!doctype html><meta charset="utf-8"><p>Sem sinal. Abra este link uma vez com internet.</p>', {
+              headers: { 'Content-Type': 'text/html; charset=utf-8' },
+            })
+          );
+        }),
+    );
+    return;
+  }
 
   event.respondWith(
     fetch(request)
