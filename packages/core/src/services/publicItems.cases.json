@@ -31,24 +31,24 @@
     "rejected": 0
   },
   {
-    "name": "add entra depois do último item",
+    "name": "add cria a seção Organizar depois no fim",
     "body": "- [ ] Leite\n  - [ ] Integral\n\nObservação",
     "ops": [{ "op": "add", "text": "  Arroz " }],
-    "want": "- [ ] Leite\n  - [ ] Integral\n- [ ] Arroz\n\nObservação",
+    "want": "- [ ] Leite\n  - [ ] Integral\n\nObservação\n\n## Organizar depois\n\n- [ ] Arroz",
     "rejected": 0
   },
   {
     "name": "add em corpo sem lista",
     "body": "Compras",
     "ops": [{ "op": "add", "text": "Leite" }],
-    "want": "Compras\n\n- [ ] Leite",
+    "want": "Compras\n\n## Organizar depois\n\n- [ ] Leite",
     "rejected": 0
   },
   {
     "name": "add em corpo vazio",
     "body": "",
     "ops": [{ "op": "add", "text": "Leite" }],
-    "want": "- [ ] Leite",
+    "want": "## Organizar depois\n\n- [ ] Leite",
     "rejected": 0
   },
   {
@@ -68,7 +68,42 @@
       { "op": "add", "text": "   " },
       { "op": "add", "text": "a\nb" }
     ],
-    "want": "- [ ] a b",
+    "want": "## Organizar depois\n\n- [ ] a b",
     "rejected": 1
+  },
+  {
+    "name": "seção existente recebe após o último item dela",
+    "body": "- [ ] Sif\n\n## Organizar depois\n\n- [ ] Leite",
+    "ops": [{"op": "add", "text": "Pão"}],
+    "want": "- [ ] Sif\n\n## Organizar depois\n\n- [ ] Leite\n- [ ] Pão",
+    "rejected": 0
+  },
+  {
+    "name": "seção no meio não vaza para a seguinte",
+    "body": "## organizar depois\n\n- [ ] Leite\n\n## Limpeza\n\n- [ ] Sif",
+    "ops": [{"op": "add", "text": "Pão"}],
+    "want": "## organizar depois\n\n- [ ] Leite\n- [ ] Pão\n\n## Limpeza\n\n- [ ] Sif",
+    "rejected": 0
+  },
+  {
+    "name": "seção vazia é reaproveitada",
+    "body": "## Organizar depois\n\n## Limpeza\n\n- [ ] Sif",
+    "ops": [{"op": "add", "text": "Pão"}],
+    "want": "## Organizar depois\n\n- [ ] Pão\n## Limpeza\n\n- [ ] Sif",
+    "rejected": 0
+  },
+  {
+    "name": "cabeçalho dentro de cerca não conta",
+    "body": "```\n## Organizar depois\n```",
+    "ops": [{"op": "add", "text": "Pão"}],
+    "want": "```\n## Organizar depois\n```\n\n## Organizar depois\n\n- [ ] Pão",
+    "rejected": 0
+  },
+  {
+    "name": "duas adições criam uma seção só",
+    "body": "- [ ] Sif",
+    "ops": [{"op": "add", "text": "Leite"}, {"op": "add", "text": "Pão"}],
+    "want": "- [ ] Sif\n\n## Organizar depois\n\n- [ ] Leite\n- [ ] Pão",
+    "rejected": 0
   }
 ]

@@ -23,6 +23,10 @@ export interface TaskItem {
 
 const ITEM_RE = /^([ \t]*)([-*+]|\d+\.) \[([ xX])\] (.*)$/;
 const FENCE_RE = /^[ \t]*(```|~~~)/;
+const HEADING_RE = /^#{1,6}[ \t]/;
+/** Seção que recebe os itens novos do visitante. */
+const INBOX_TITLE = 'Organizar depois';
+const INBOX_RE = new RegExp(`^#{1,6}[ \\t]+${INBOX_TITLE}[ \\t]*$`, 'i');
 
 /** Desfaz os escapes de Markdown (`\[` → `[`), para exibir e comparar. */
 export function itemLabel(text: string): string {
@@ -75,13 +79,24 @@ function addItem(body: string, text: string): string {
     setLine(lines, same[0].line, false);
     return lines.join('\n');
   }
-  const last = items[items.length - 1];
-  if (!last) {
+  const fenced = fencedLines(lines);
+  const head = lines.findIndex((l, i) => !fenced[i] && INBOX_RE.test(l.replace(/\r$/, '')));
+  if (head < 0) {
     const base = body.replace(/\s+$/, '');
-    return base ? `${base}\n\n- [ ] ${text}` : `- [ ] ${text}`;
+    const section = `## ${INBOX_TITLE}\n\n- [ ] ${text}`;
+    return base ? `${base}\n\n${section}` : section;
+  }
+  let end = head + 1;
+  while (end < lines.length && (fenced[end] || !HEADING_RE.test(lines[end]))) end++;
+  const own = items.filter((i) => i.line > head && i.line < end);
+  const last = own[own.length - 1];
+  if (!last) {
+    const blank = head + 1 < lines.length && !lines[head + 1].trim();
+    lines.splice(head + (blank ? 2 : 1), 0, ...(blank ? [] : ['']), `- [ ] ${text}`);
+    return lines.join('\n');
   }
   // Recuo do item menos aninhado: o novo não vira filho do último.
-  const top = items.reduce((a, b) => (b.indent.length < a.indent.length ? b : a));
+  const top = own.reduce((a, b) => (b.indent.length < a.indent.length ? b : a));
   const marker = /^[-*+]$/.test(top.marker) ? top.marker : '-';
   let at = last.line + 1;
   while (at < lines.length && lines[at].trim() && /^[ \t]/.test(lines[at]) && lines[at].search(/\S/) > last.indent.length) at++;

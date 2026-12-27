@@ -13,6 +13,8 @@ import (
 const (
 	PublicItemMaxChars = 200
 	PublicBodyMaxBytes = 64 * 1024
+	// Seção que recebe os itens novos do visitante.
+	publicInboxTitle = "Organizar depois"
 )
 
 // ItemOp é uma ação do visitante de um zettel público: "set" grava o estado de
@@ -39,27 +41,41 @@ var (
 	escapeRE    = regexp.MustCompile("\\\\([!-/:-@\\[-`{-~])")
 	boxRE       = regexp.MustCompile(`\[[ xX]\]`)
 	newlineRE   = regexp.MustCompile(`[\r\n]+`)
+	boundaryRE  = regexp.MustCompile(`^#{1,6}[ \t]`)
+	inboxRE     = regexp.MustCompile(`(?i)^#{1,6}[ \t]+` + publicInboxTitle + `[ \t]*$`)
 )
 
 func itemLabel(text string) string { return escapeRE.ReplaceAllString(text, "$1") }
 
-func parseTaskItems(body string) []taskItem {
+// fencedLines diz, por linha, se ela está dentro de (ou é) uma cerca de código.
+func fencedLines(lines []string) []bool {
 	fence := ""
-	seen := map[string]int{}
-	var items []taskItem
-	for i, raw := range strings.Split(body, "\n") {
+	out := make([]bool, len(lines))
+	for i, line := range lines {
 		mark := ""
-		if m := itemFenceRE.FindStringSubmatch(raw); m != nil {
+		if m := itemFenceRE.FindStringSubmatch(line); m != nil {
 			mark = m[1]
 		}
 		if fence != "" {
 			if mark == fence {
 				fence = ""
 			}
+			out[i] = true
 			continue
 		}
-		if mark != "" {
-			fence = mark
+		fence = mark
+		out[i] = mark != ""
+	}
+	return out
+}
+
+func parseTaskItems(body string) []taskItem {
+	seen := map[string]int{}
+	var items []taskItem
+	lines := strings.Split(body, "\n")
+	fenced := fencedLines(lines)
+	for i, raw := range lines {
+		if fenced[i] {
 			continue
 		}
 		m := itemRE.FindStringSubmatch(strings.TrimSuffix(raw, "\r"))
@@ -105,16 +121,46 @@ func addItem(body, text string) string {
 		setBox(lines, checkedAt, false)
 		return strings.Join(lines, "\n")
 	}
-	if len(items) == 0 {
-		base := strings.TrimRightFunc(body, unicode.IsSpace)
-		if base == "" {
-			return "- [ ] " + text
+	fenced := fencedLines(lines)
+	head := -1
+	for i, l := range lines {
+		if !fenced[i] && inboxRE.MatchString(strings.TrimSuffix(l, "\r")) {
+			head = i
+			break
 		}
-		return base + "\n\n- [ ] " + text
+	}
+	if head < 0 {
+		base := strings.TrimRightFunc(body, unicode.IsSpace)
+		section := "## " + publicInboxTitle + "\n\n- [ ] " + text
+		if base == "" {
+			return section
+		}
+		return base + "\n\n" + section
+	}
+	end := head + 1
+	for end < len(lines) && (fenced[end] || !boundaryRE.MatchString(lines[end])) {
+		end++
+	}
+	var own []taskItem
+	for _, it := range items {
+		if it.line > head && it.line < end {
+			own = append(own, it)
+		}
+	}
+	insert := func(at int, added ...string) string {
+		out := append([]string{}, lines[:at]...)
+		out = append(out, added...)
+		return strings.Join(append(out, lines[at:]...), "\n")
+	}
+	if len(own) == 0 {
+		if head+1 < len(lines) && strings.TrimSpace(lines[head+1]) == "" {
+			return insert(head+2, "- [ ] "+text)
+		}
+		return insert(head+1, "", "- [ ] "+text)
 	}
 	// Recuo do item menos aninhado: o novo não vira filho do último.
-	top := items[0]
-	for _, it := range items {
+	top := own[0]
+	for _, it := range own {
 		if len(it.indent) < len(top.indent) {
 			top = it
 		}
@@ -123,15 +169,13 @@ func addItem(body, text string) string {
 	if top.marker == "*" || top.marker == "+" {
 		marker = top.marker
 	}
-	last := items[len(items)-1]
+	last := own[len(own)-1]
 	at := last.line + 1
 	for at < len(lines) && strings.TrimSpace(lines[at]) != "" &&
 		len(lines[at])-len(strings.TrimLeft(lines[at], " \t")) > len(last.indent) {
 		at++
 	}
-	out := append([]string{}, lines[:at]...)
-	out = append(out, top.indent+marker+" [ ] "+text)
-	return strings.Join(append(out, lines[at:]...), "\n")
+	return insert(at, top.indent+marker+" [ ] "+text)
 }
 
 // ApplyItemOps aplica as ações em ordem. rejected conta os "add" vazios, longos

@@ -131,7 +131,7 @@ func TestOpsReplayAndConcurrency(t *testing.T) {
 	op := `{"ops":[{"op":"set","text":"Leite","nth":0,"checked":true},{"op":"add","text":"Pão"}]}`
 	e.do(t, "POST", url, "", op)
 	_, out := e.do(t, "POST", url, "", op)
-	if out["body"] != "- [x] Leite\n- [ ] Pão" {
+	if out["body"] != "- [x] Leite\n\n## Organizar depois\n\n- [ ] Pão" {
 		t.Fatalf("reenvio: %q", out["body"])
 	}
 
