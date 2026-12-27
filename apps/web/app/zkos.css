@@ -1539,3 +1539,9 @@
     padding: 24px 16px;
   }
 }
+
+/* Zettel público: no iOS, arrastar a lista não pode puxar a página e recarregar. */
+html:has(.zk-public),
+html:has(.zk-public) body {
+  overscroll-behavior: none;
+}
