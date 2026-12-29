@@ -27,6 +27,7 @@ export * from './services/ParentSeed';
 export * from './models/TypeAppearance';
 export * from './models/ZettelType';
 export * from './services/SectionParser';
+export * from './services/Codeflow';
 export * from './services/TypeRules';
 export * from './services/Maturity';
 export * from './services/DocumentBinarize';

@@ -21,9 +21,15 @@ export function normalizeTitle(title: string): string {
   return title.trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
-export function parseSections(body: string): Section[] {
-  const lines = body.split(/\r?\n/);
-  const heads: { idx: number; level: number; title: string }[] = [];
+/** Cabeçalho e a linha em que está; os de dentro de cercas de código não entram. */
+export interface HeadingLine {
+  idx: number;
+  level: number;
+  title: string;
+}
+
+export function scanHeadings(lines: string[]): HeadingLine[] {
+  const heads: HeadingLine[] = [];
   let fence: { ch: string; len: number } | null = null;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -43,6 +49,12 @@ export function parseSections(body: string): Section[] {
     const h = HEADING_RE.exec(line);
     if (h) heads.push({ idx: i, level: h[1].length, title: h[2].trim() });
   }
+  return heads;
+}
+
+export function parseSections(body: string): Section[] {
+  const lines = body.split(/\r?\n/);
+  const heads = scanHeadings(lines);
   return heads.map((h, n) => {
     let end = lines.length;
     for (let m = n + 1; m < heads.length; m++) {

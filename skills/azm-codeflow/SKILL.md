@@ -44,17 +44,21 @@ Leia o código com as ferramentas de arquivo e Git do seu ambiente. Acesse a bas
 
 ## 4. Escrever
 
-Título = o comportamento, curto. Ordem fixa do corpo:
+Título = o comportamento, curto.
+
+**O app lê este formato** e o abre como fluxo interativo (lógica, passos, código). Siga-o à risca: fora dele, a pessoa vê só o texto corrido. Ordem fixa do corpo:
 
 1. Resumo em uma ou duas frases.
-2. `## Repositórios`: uma linha por aplicação, com cor, papel, repositório e commit. Sempre, mesmo com uma só. Se havia alteração sem commit nos arquivos lidos, acrescente "+ alterações locais". Nunca grave o caminho absoluto da máquina.
+2. `## Repositórios`: uma linha por aplicação, como `- **Site** (azul): papel no fluxo.` seguida de repositório `@` commit, cada um entre crases (veja o exemplo). Código não lido: `- **Operadora** (cinza, código não lido): papel.` Sempre, mesmo com uma só. Se havia alteração sem commit nos arquivos lidos, acrescente "+ alterações locais". Nunca grave o caminho absoluto da máquina.
 3. `## Fluxo`: `sequenceDiagram` em Mermaid.
-4. Um subtítulo por passo, com a **mesma numeração** do diagrama.
+4. `## 1. Frase` por passo, com a **mesma numeração e o mesmo texto** da mensagem no diagrama.
 5. `## Deixado de fora`.
 
 **Diagrama**
 - Mensagem numerada e em linguagem comum: "2. Sem rede: guarda para depois", nunca "2. enqueue()". Sem `;` nem `#` no texto: quebram o Mermaid.
-- Duas ou mais aplicações: uma `box` por aplicação, com o nome dela. Cores na ordem de entrada no fluxo:
+- Só `participant … as …`, `box … end` e mensagens. Nada de `loop`, `alt`, `par`, `note` ou `activate`: a condição vai na frase ou nas partes do passo.
+- Toda mensagem tem número, sem repetir.
+- Duas ou mais aplicações: uma `box` por aplicação, com o **mesmo nome** de `## Repositórios`. Cores na ordem de entrada no fluxo:
 
 | Cor | Valor na `box` |
 |---|---|
@@ -70,13 +74,13 @@ Título = o comportamento, curto. Ordem fixa do corpo:
 
 **Passo**
 - O título diz a lógica. Lendo só o diagrama e os títulos, o fluxo precisa fazer sentido.
-- Embaixo, uma ou duas frases: o que acontece e **por quê**. Se houver partes, numere 2.1, 2.2.
-- Passo que cruza aplicações traz o **contrato** (rota, fila ou evento). Se o código importa, mostre quem envia e quem recebe.
+- Embaixo, uma ou duas frases: o que acontece e **por quê**. Se houver partes, use `### 2.1 Frase`, `### 2.2 Frase`.
+- Passo que cruza aplicações traz o **contrato** (rota, fila ou evento) numa linha própria no começo: `Contrato: PUT /api/pedidos`. Se o código importa, mostre quem envia e quem recebe.
 
 **Trecho**
-- Antes dele, a origem: **Aplicação** · `repositório` › `caminho/arquivo` › `símbolo`. Sem número de linha, que muda a cada commit.
+- Antes dele, sozinha na linha, a origem: **Aplicação** · `repositório` › `caminho/arquivo` › `símbolo`. Sem número de linha, que muda a cada commit.
 - Curto, até umas 15 linhas. Marque cada corte com um comentário: `// … avisa no console`.
-- Depois dele, uma nota por ponto importante.
+- Logo depois dele, uma lista com uma nota por ponto importante. Comece a nota com um pedaço **idêntico** da linha, entre crases: o app realça a linha e liga as duas.
 - **Confira cada linha citada com o arquivo antes de gravar.** Fora os cortes marcados, o texto é idêntico.
 - Nunca copie senha, chave, token ou dado de cliente.
 - Linha de código com dois colchetes seguidos viraria link na base: troque por um comentário de corte.

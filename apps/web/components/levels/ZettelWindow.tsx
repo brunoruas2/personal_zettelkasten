@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
-import type { Zettel } from '@zettelkasten/core';
+import { parseCodeflow, type Zettel } from '@zettelkasten/core';
 import { useZettelStore } from '../../store/useZettelStore';
 import { indexById } from '../../store/useLevelsStore';
 import { useZettelBody } from '../../hooks/useZettelBody';
@@ -22,6 +22,7 @@ import {
   useReadingScale,
 } from '../../lib/readingFontSize';
 import { useTwoColumns } from '../../lib/twoColumns';
+import { CodeflowView } from './CodeflowView';
 import { ConveyorColumns, type ConveyorAnchor, type ConveyorHandle, type PagerState } from './ConveyorColumns';
 
 /** A− / percentual / A+ (preferência única por dispositivo). */
@@ -183,6 +184,11 @@ export interface ZettelWindowProps {
    * fica sempre em uma coluna.
    */
   twoColumns?: boolean;
+  /**
+   * Permite a visão de fluxo (spec codeflow-view) num zettel no formato da
+   * `azm-codeflow`: só leitura, com TEXTO/FLUXO para alternar. Só o Foco liga.
+   */
+  flow?: boolean;
   /** Coluna à direita (Foco no desktop: conexões). */
   side?: ReactNode;
   className?: string;
@@ -218,6 +224,7 @@ export function ZettelWindow({
   actions,
   menuActions,
   twoColumns: twoColumnsAllowed = false,
+  flow: flowAllowed = false,
   side,
   className = '',
   style,
@@ -226,11 +233,26 @@ export function ZettelWindow({
   alwaysEdit = false,
 }: ZettelWindowProps) {
   const { isMobile, resolveTitle, createLinked } = useLevelsEnv();
-  const paper = alwaysEdit && !editing;
+  const { body, status: bodyStatus, bodyId } = useZettelBody(id);
+  // Visão de fluxo: decidida uma vez, quando o corpo deste zettel chega. Depois só
+  // o botão troca — senão digitar um fluxo desmontaria o editor no meio da frase.
+  const [view, setView] = useState<{ id: string; mode: 'flow' | 'text' } | null>(null);
+  const bodyHere = bodyId === id && (bodyStatus === 'ready' || bodyStatus === 'stale');
+  const flow = useMemo(() => (flowAllowed && bodyId === id ? parseCodeflow(body) : null), [flowAllowed, bodyId, id, body]);
+  const viewDecided = !flowAllowed || view?.id === id;
+  const viewIsFlow = view?.id === id && view.mode === 'flow';
+  useLayoutEffect(() => {
+    if (!flowAllowed || !bodyHere) return;
+    if (!viewDecided) setView({ id, mode: flow ? 'flow' : 'text' });
+    // O corpo mudou por fora e deixou de ser um fluxo: volta ao texto.
+    else if (viewIsFlow && !flow) setView({ id, mode: 'text' });
+  }, [flowAllowed, bodyHere, viewDecided, viewIsFlow, flow, id]);
+  const flowOn = viewIsFlow && flow !== null && !editing;
+  const paper = alwaysEdit && !editing && !flowOn;
   // Duas colunas: preferência do aparelho, só onde a tela permite (Foco), só na leitura.
   const twoColumnsPref = useTwoColumns();
   const editorOn = editing || paper;
-  const conveyor = twoColumnsAllowed && twoColumnsPref && !editorOn;
+  const conveyor = twoColumnsAllowed && twoColumnsPref && !editorOn && !flowOn;
   const [focused, setFocused] = useState(false);
   // Âmbar só na edição explícita (celular). A folha de papel do desktop tem um modo
   // só: fica na cor do cluster mesmo com o cursor no editor (change foco-sem-ambar).
@@ -245,9 +267,9 @@ export function ZettelWindow({
   } as CSSProperties;
   const zettels = useZettelStore((s) => s.zettels);
   const meta = useMemo(() => indexById(zettels).get(id), [zettels, id]);
-  const { body, status: bodyStatus } = useZettelBody(id);
-  // Folha de papel: o editor só monta com o corpo em dia (stale = leitura com aviso).
-  const paperReady = paper ? bodyStatus === 'ready' : true;
+  // Folha de papel: o editor só monta com o corpo em dia (stale = leitura com aviso)
+  // e com a visão já decidida (um fluxo nem chega a montar o editor).
+  const paperReady = paper ? bodyStatus === 'ready' && viewDecided : true;
 
   const updateZettel = useZettelStore((s) => s.updateZettel);
 
@@ -415,6 +437,13 @@ export function ZettelWindow({
     return () => window.removeEventListener('keydown', onKey);
   }, [paper]);
 
+  const showText = () => setView({ id, mode: 'text' });
+  // Grava o pendente antes: o fluxo é lido do corpo salvo.
+  const showFlow = async () => {
+    await flushActiveEdit();
+    if (idRef.current === id) setView({ id, mode: 'flow' });
+  };
+
   // Esteira: botões de página e ponto de volta depois de editar (mesmo zettel).
   const conveyorRef = useRef<ConveyorHandle>(null);
   const [pager, setPager] = useState<PagerState>({ canPrev: false, canNext: false });
@@ -481,6 +510,7 @@ export function ZettelWindow({
     : [];
   const readingMenu: MenuAction[] = [
     ...pagerMenu,
+    ...(flow && !flowOn ? [{ label: 'Ver como fluxo', onClick: () => void showFlow() }] : []),
     ...(onBack ? [{ label: '← Voltar', onClick: onBack }] : []),
     ...(menuActions ?? []),
   ];
@@ -495,6 +525,23 @@ export function ZettelWindow({
     if (target) onOpenLink(target);
   };
 
+  // Leitura: num fluxo, TEXTO no lugar de EDIT (edita-se no texto). No celular, o
+  // caminho de volta (FLUXO) fica no menu ⋯, para a barra caber em 320 px.
+  const editButton = flowOn ? (
+    <NeonButton onClick={showText} aria-label="Ver e editar como texto">
+      TEXTO
+    </NeonButton>
+  ) : startEdit ? (
+    <NeonButton onClick={startEdit} aria-label="Editar zettel">
+      EDIT
+    </NeonButton>
+  ) : null;
+  const flowButton = flow && !flowOn && !compact && (
+    <NeonButton onMouseDown={(e: MouseEvent) => e.preventDefault()} onClick={() => void showFlow()} aria-label="Ver como fluxo">
+      FLUXO
+    </NeonButton>
+  );
+
   // Título, corpo, aviso e tags. Na esteira é renderizado duas vezes: só a cópia
   // `primary` (esquerda) edita por duplo clique e salva transposição.
   const readingContent = (primary: boolean) => (
@@ -505,11 +552,12 @@ export function ZettelWindow({
       >
         {title}
       </h1>
-      {bodyStatus === 'loading' && <p className="zk-display text-[length:calc(20px*var(--zk-read-scale,1))] text-zk-dim">carregando…</p>}
+      {bodyStatus === 'loading' && !flowOn && <p className="zk-display text-[length:calc(20px*var(--zk-read-scale,1))] text-zk-dim">carregando…</p>}
       {bodyStatus === 'missing' && (
         <p className="zk-display text-[length:calc(20px*var(--zk-read-scale,1))] text-zk-dim">Corpo ainda não baixado neste aparelho.</p>
       )}
-      {(bodyStatus === 'ready' || bodyStatus === 'stale') && (
+      {flowOn && flow && <CodeflowView key={id} flow={flow} onLinkPress={openWikiLink} />}
+      {!flowOn && (bodyStatus === 'ready' || bodyStatus === 'stale') && (
         <div
           className={`zk-md dark cursor-default ${conveyor ? '' : 'lg:max-w-[900px]'}`}
           onDoubleClick={primary ? onBodyDoubleClick : undefined}
@@ -527,7 +575,9 @@ export function ZettelWindow({
           )}
         </div>
       )}
-      {notice && <p className="zk-display mt-3 text-[length:calc(18px*var(--zk-read-scale,1))] text-zk-amber">{notice}</p>}
+      {(notice || (flowOn && bodyStatus === 'stale')) && (
+        <p className="zk-display mt-3 text-[length:calc(18px*var(--zk-read-scale,1))] text-zk-amber">{notice ?? STALE_NOTICE}</p>
+      )}
       {tags.length > 0 && (
         <div className="zk-tag mt-4 flex flex-wrap gap-x-3 text-[length:calc(22px*var(--zk-read-scale,1))]">
           {tags.map((t) => (
@@ -615,11 +665,8 @@ export function ZettelWindow({
                       ← VOLTAR
                     </NeonButton>
                   )}
-                  {startEdit && (
-                    <NeonButton onClick={startEdit} aria-label="Editar zettel">
-                      EDIT
-                    </NeonButton>
-                  )}
+                  {flowButton}
+                  {editButton}
                   {compact
                     ? readingMenu.length > 0 && <ActionsMenu items={readingMenu} />
                     : pagerMenu.length > 0 && (
@@ -651,11 +698,8 @@ export function ZettelWindow({
                             ← VOLTAR
                           </NeonButton>
                         )}
-                        {startEdit && (
-                          <NeonButton onClick={startEdit} aria-label="Editar zettel">
-                            EDIT
-                          </NeonButton>
-                        )}
+                        {flowButton}
+                        {editButton}
                       </div>
                     </div>
                   )}
@@ -665,7 +709,7 @@ export function ZettelWindow({
               {!compact && actions}
               {!compact && (
                 <StatusBar
-                  left={`${code} · ${onStartEdit ? 'duplo clique no texto ou no diagrama para editar' : 'ABRIR EM FOCO para editar'}`}
+                  left={`${code} · ${flowOn ? 'TEXTO para editar' : onStartEdit ? 'duplo clique no texto ou no diagrama para editar' : 'ABRIR EM FOCO para editar'}`}
                   right={
                     <>
                       <span className="text-zk-green">{linkCount}</span> ligações{meta ? ` · ${editedAgo(meta.updatedAt)}` : ''}
@@ -727,6 +771,7 @@ export function ZettelWindow({
                       ← VOLTAR
                     </NeonButton>
                   )}
+                  {flowButton}
                 </div>
               </div>
               <div
