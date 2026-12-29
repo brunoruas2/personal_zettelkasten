@@ -78,6 +78,7 @@ export function FocusScreen() {
         compact={isMobile}
         className="min-h-0 flex-1"
         twoColumns
+        flow
         menuActions={
           isMobile
             ? [
