@@ -1,6 +1,6 @@
 # Skills AZM
 
-Skills do agente para o **AZM — AI Zettelkasten Model** (zettel `202611181755066mhh`; backlog `20261120012236ujoy`). Usam só o MCP do Zettelkasten (`/api/mcp`, chave `zk_`) e funcionam em Claude e GitHub Copilot. O zettel é a fonte da verdade do modelo; se a skill divergir dele, o zettel vence.
+Skills do agente para o **AZM — AI Zettelkasten Model** (zettel `202611181755066mhh`; backlog `20261120012236ujoy`). Acessam a base só pelo MCP do Zettelkasten (`/api/mcp`, chave `zk_`; a `azm-codeflow` também lê repositórios locais) e funcionam em Claude e GitHub Copilot. O zettel é a fonte da verdade do modelo; se a skill divergir dele, o zettel vence.
 
 A cadeia de estudo é cluster → trilha → capítulo → (conceitos). O `cluster` é um tema grande demais para uma trilha (ex.: Programação, Música): reúne trilhas e vira uma aba do Mapa. Capítulo e conceito são o **mesmo tipo** `conteudo`; o capítulo só vira `hubnode` quando é separado em conceitos.
 
@@ -13,6 +13,7 @@ A cadeia de estudo é cluster → trilha → capítulo → (conceitos). O `clust
 | `azm-teste` | Sessão de teste de 15–20 min, uma questão aberta por vez; registra um zettel `teste` | sim, nunca promove |
 | `azm-pratica` | Prática de objetivo único: esqueleto com lacunas e zettel `pratica` ao fim | sim (zettel `pratica`) |
 | `azm-organizar` | Audita duplicatas, órfãos, hierarquia e seções | sim, com confirmação |
+| `azm-codeflow` | Documenta um comportamento de um ou mais repositórios como fluxo com zoom: diagrama, passos e trechos de código | sim, sem aprovação prévia |
 
 ## Tipos recomendados
 
@@ -48,6 +49,7 @@ Template do Conteúdo (literal):
 | `azm-teste` | conceitos, testes anteriores | um `teste` por sessão (`create_zettel`) e a referência em `## Testes` dos conceitos (`edit_zettel`) |
 | `azm-pratica` | conceitos | zettel `pratica` ligado aos conceitos |
 | `azm-organizar` | tudo do estudo | links, títulos e seções, sempre com confirmação |
+| `azm-codeflow` | código dos repositórios locais e fluxos já gravados | um zettel sem tipo por comportamento, com o commit de cada repositório |
 
 ## Contornos vigentes até o bloco 2
 
