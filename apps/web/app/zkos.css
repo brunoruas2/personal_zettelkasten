@@ -1611,8 +1611,11 @@ html:has(.zk-public) body {
 }
 button.zk-flow-step,
 .zk-flow-snippet-head { cursor: pointer; }
-button.zk-flow-step:hover,
-.zk-flow-snippet-head:hover { background: #0a1626; }
+/* Só contorno: um fundo cobriria as faixas e as linhas de vida das aplicações. */
+@media (hover: hover) {
+  button.zk-flow-step:hover,
+  .zk-flow-snippet-head:hover { outline: 2px solid var(--flow-c); outline-offset: -2px; }
+}
 .zk-flow button:focus-visible,
 .zk-flow-code:focus-visible { outline: 2px solid var(--zk-amber); outline-offset: -2px; }
 .zk-flow-mark { color: var(--zk-cyan); white-space: nowrap; }

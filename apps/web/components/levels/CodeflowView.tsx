@@ -367,7 +367,14 @@ export function CodeflowView({ flow, onLinkPress }: { flow: Codeflow; onLinkPres
             return (
               <li key={s.n}>
                 {has ? (
-                  <button type="button" className="zk-flow-step" data-list={asList || undefined} aria-expanded={open} onClick={() => toggleStep(s.n)}>
+                  <button
+                    type="button"
+                    className="zk-flow-step"
+                    style={colorVar(colorAt(s.from))}
+                    data-list={asList || undefined}
+                    aria-expanded={open}
+                    onClick={() => toggleStep(s.n)}
+                  >
                     {inner}
                   </button>
                 ) : (
