@@ -78,7 +78,7 @@ Título = o comportamento, curto.
 - Passo que cruza aplicações traz o **contrato** (rota, fila ou evento) numa linha própria no começo: `Contrato: PUT /api/pedidos`. Se o código importa, mostre quem envia e quem recebe.
 
 **Trecho**
-- Antes dele, sozinha na linha, a origem: **Aplicação** · `repositório` › `caminho/arquivo` › `símbolo`. Sem número de linha, que muda a cada commit.
+- Antes dele, sozinha na linha, a origem: **Aplicação** · `repositório` › `caminho/arquivo` › `símbolo`. Sem número de linha, que muda a cada commit. **Um símbolo só por trecho**, sem nada depois dele: código de duas funções vira duas partes (`### 2.1`, `### 2.2`), cada uma com a sua origem, o seu trecho e as suas notas.
 - Curto, até umas 15 linhas. Marque cada corte com um comentário: `// … avisa no console`.
 - Logo depois dele, uma lista com uma nota por ponto importante. Comece a nota com um pedaço **idêntico** da linha, entre crases: o app realça a linha e liga as duas.
 - **Confira cada linha citada com o arquivo antes de gravar.** Fora os cortes marcados, o texto é idêntico.
