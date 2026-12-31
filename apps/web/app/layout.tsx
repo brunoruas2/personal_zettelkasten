@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
-import { Lora, JetBrains_Mono, Newsreader, Geist, VT323, Silkscreen } from 'next/font/google';
+import { Lora, JetBrains_Mono, Newsreader, Geist, Silkscreen } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 import './zkos.css';
 import { AuthProvider } from '../providers/AuthProvider';
@@ -14,8 +15,18 @@ const jetbrainsMono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jet
 // componentes da galáxia as usam (`font-newsreader`, `font-geist`).
 const newsreader = Newsreader({ subsets: ['latin'], variable: '--font-newsreader', display: 'swap' });
 const geist = Geist({ subsets: ['latin'], variable: '--font-geist', display: 'swap' });
-// Tema ZK//OS (terminal): VT323 em tudo; Silkscreen só em rótulos pequenos.
-const vt323 = VT323({ subsets: ['latin'], weight: '400', variable: '--font-vt323', display: 'swap' });
+// Tema ZK//OS (terminal): IBM VGA 8x16 em tudo; Silkscreen só em rótulos pequenos.
+// `size-adjust`: a letra é larga (0,5 em); a 87% o corpo de 23px sai em 20px e o
+// layout se mantém sem mexer nos tamanhos declarados. Sem o fallback do Next (Arial):
+// símbolos que a fonte não tem (▶ ↵ ▾) caem no monospace de cada pilha.
+const terminal = localFont({
+  src: './fonts/WebPlus_IBM_VGA_8x16.woff',
+  weight: '400',
+  variable: '--font-terminal',
+  display: 'swap',
+  adjustFontFallback: false,
+  declarations: [{ prop: 'size-adjust', value: '87%' }],
+});
 const silkscreen = Silkscreen({ subsets: ['latin'], weight: '400', variable: '--font-silkscreen', display: 'swap' });
 
 export const metadata: Metadata = {
@@ -38,7 +49,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" className={`${lora.variable} ${jetbrainsMono.variable} ${newsreader.variable} ${geist.variable} ${vt323.variable} ${silkscreen.variable}`}>
+    <html lang="pt-BR" className={`${lora.variable} ${jetbrainsMono.variable} ${newsreader.variable} ${geist.variable} ${terminal.variable} ${silkscreen.variable}`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT + FONT_SCRIPT }} />
       </head>

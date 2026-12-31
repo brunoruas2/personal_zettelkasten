@@ -15,11 +15,11 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        newsreader: ['var(--font-vt323)', 'ui-monospace', 'monospace'],
-        geist: ['var(--font-vt323)', 'ui-monospace', 'monospace'],
-        vt323: ['var(--font-vt323)', 'ui-monospace', 'monospace'],
-        plex: ['var(--font-vt323)', 'ui-monospace', 'monospace'],
-        mono: ['var(--font-vt323)', 'ui-monospace', 'monospace'],
+        newsreader: ['var(--font-terminal)', 'ui-monospace', 'monospace'],
+        geist: ['var(--font-terminal)', 'ui-monospace', 'monospace'],
+        terminal: ['var(--font-terminal)', 'ui-monospace', 'monospace'],
+        plex: ['var(--font-terminal)', 'ui-monospace', 'monospace'],
+        mono: ['var(--font-terminal)', 'ui-monospace', 'monospace'],
       },
       colors: {
         // Tema ZK//OS (valores espelhados em app/zkos.css).

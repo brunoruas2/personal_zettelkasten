@@ -657,6 +657,12 @@ export function SettingsPanel({ onBack, embedded = false }: { onBack?: () => voi
             <p className="mt-3 text-xs text-zinc-400">
               {FONTS.find(f => f.id === fontId)?.label} · salvo neste dispositivo
             </p>
+            <p className="mt-1 text-xs text-zinc-400">
+              Fonte do ZK//OS: IBM VGA 8x16, de VileR (
+              <a href="https://int10h.org/oldschool-pc-fonts/" target="_blank" rel="noopener noreferrer" className="underline">int10h.org</a>
+              ),{' '}
+              <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" className="underline">CC BY-SA 4.0</a>.
+            </p>
 
             <p className="mb-3 mt-6 text-sm text-zinc-500">Diagramas (PlantUML e Mermaid) no editor.</p>
             <div className="flex gap-3 flex-wrap">

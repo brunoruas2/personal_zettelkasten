@@ -196,10 +196,10 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
     schedule();
   }, [states, titleOf, focusId, hubLit, agent, readScale, schedule]);
 
-  // Fonte do tema (VT323 vem de uma variável do next/font).
+  // Fonte do tema (IBM VGA vem de uma variável do next/font).
   useEffect(() => {
-    const fam = getComputedStyle(document.documentElement).getPropertyValue('--font-vt323').trim();
-    fontRef.current = fam || 'monospace';
+    const fam = getComputedStyle(document.documentElement).getPropertyValue('--font-terminal').trim();
+    fontRef.current = fam ? `${fam}, monospace` : 'monospace';
     void document.fonts?.ready.then(schedule);
   }, [schedule]);
 
