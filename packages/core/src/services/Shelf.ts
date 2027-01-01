@@ -5,38 +5,25 @@ import { formatLink, parseLinks } from './LinkParser';
 export const STUDY_TITLE = 'Estudando no momento';
 
 const STOP_LINE = /^[ \t]*(?:>[ \t]*)?\*\*Parei em:?\*\*:?[ \t]*(.*)$/im;
-/** Texto próprio a partir do qual a referência conta como anotada (e não só planejada). */
-const WRITTEN_MIN = 80;
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const byTitle = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
 
 export interface ReferenceInfo {
-  /** Links do corpo, na ordem. */
+  /** Links do corpo, na ordem, sem os da linha do ponto de parada (ela cita uma parte fora de ordem). */
   links: { title: string; alias?: string; type?: LinkType }[];
   /** Ponto de parada como escrito (com links), ou `''`. */
   stop: string;
   /** Primeiro endereço web do corpo. */
   url: string | null;
-  /** Tem texto além de links, endereços e títulos. */
-  written: boolean;
 }
 
 /** O que a estante precisa saber do corpo de uma referência. */
-export function readReference(title: string, body: string): ReferenceInfo {
-  const own = body
-    .replace(STOP_LINE, '')
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, 'x'.repeat(WRITTEN_MIN))
-    .replace(/\[\[[^\]]*\]\]/g, '')
-    .replace(/https?:\/\/\S+/g, '')
-    .replace(/^#.*$/gm, '')
-    .replace(/[^\p{L}\p{N}]+/gu, '');
-  const name = title.replace(/[^\p{L}\p{N}]+/gu, '');
+export function readReference(body: string): ReferenceInfo {
   return {
-    links: parseLinks(body).map((l) => ({ title: l.target, ...(l.alias && { alias: l.alias }), ...(l.type && { type: l.type }) })),
+    links: parseLinks(body.replace(STOP_LINE, '')).map((l) => ({ title: l.target, ...(l.alias && { alias: l.alias }), ...(l.type && { type: l.type }) })),
     stop: STOP_LINE.exec(body)?.[1].trim() ?? '',
     url: /https?:\/\/[^\s<>)\]|"']+/.exec(body)?.[0].replace(/[.,;:]+$/, '') ?? null,
-    written: own.length - (own.startsWith(name) ? name.length : 0) >= WRITTEN_MIN,
   };
 }
 

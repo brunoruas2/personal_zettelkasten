@@ -102,7 +102,7 @@ export function ReferencesScreen() {
           REFERENCIAS.EXE
         </TitleBar>
         {content}
-        {!isMobile && <StatusBar left="clique numa parte para abrir no foco" right="■ tem anotação ou nota · □ só planejada" />}
+        {!isMobile && <StatusBar left="clique numa parte para abrir no foco" />}
       </Win>
     </div>
   );
@@ -230,8 +230,6 @@ function Reference({ id, data, onPick }: { id: string; data: ShelfData; onPick: 
     return [...from.values()];
   }, [shelf, id, index, refs, excluded]);
 
-  const touched = (p: string) => withParts(shelf, p).some((r) => info(r)?.written || index.derived(r).some((z) => !refs.has(z.id)));
-
   const run = async (job: () => Promise<string | null>) => {
     setBusy(true);
     const err = await job();
@@ -327,7 +325,6 @@ function Reference({ id, data, onPick }: { id: string; data: ShelfData; onPick: 
             return (
               <div key={p} className="flex gap-1">
                 <button type="button" className="zk-refs-item zk-refs-part" data-here={i === here || undefined} onClick={() => (inner ? onPick(p) : void actions.focus(p))}>
-                  <span role="img" aria-label={touched(p) ? 'tem anotação ou nota' : 'só planejada'} className="zk-refs-mark" data-full={touched(p) || undefined} />
                   <span className="min-w-0 flex-1 break-words">{refs.get(p)?.title.trim() || 'Sem título'}</span>
                   {i === here ? <span className="flex-none">◄ PAREI AQUI</span> : inner > 0 && <span className="flex-none text-zk-dim">{inner === 1 ? '1 parte' : `${inner} partes`}</span>}
                 </button>

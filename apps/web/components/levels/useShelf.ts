@@ -79,7 +79,7 @@ export function useShelf(): ShelfData {
         const next = new Map(cache);
         for (const z of want) {
           const body = bodies.get(z.id) ?? '';
-          next.set(z.id, { version: versionOf(z), info: readReference(z.title, body), study: z.id === studyId ? studyList(body) : [] });
+          next.set(z.id, { version: versionOf(z), info: readReference(body), study: z.id === studyId ? studyList(body) : [] });
         }
         cache = next;
         setReads(next);

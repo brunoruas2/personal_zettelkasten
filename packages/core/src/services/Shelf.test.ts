@@ -7,17 +7,15 @@ const link = (sourceId: string, targetId: string, type?: Link['type']) => ({ sou
 
 describe('readReference', () => {
   it('lê ponto, endereço e ordem dos links', () => {
-    const r = readReference('SICP', '[[@Programming]]\n\n> **Parei em:** SICP 1.1, tópico 1.1.4\n\nLivro: https://x.dev/sicp.\n[[Cap 1]] [[Cap 2|dois]]');
+    const r = readReference('[[@Programming]]\n\n> **Parei em:** SICP 1.1, tópico 1.1.4\n\nLivro: https://x.dev/sicp.\n[[Cap 1]] [[Cap 2|dois]]');
     expect(r.stop).toBe('SICP 1.1, tópico 1.1.4');
     expect(r.url).toBe('https://x.dev/sicp');
     expect(r.links.map((l) => l.title)).toEqual(['Programming', 'Cap 1', 'Cap 2']);
   });
 
-  it('template vazio, links e título repetido não são anotação', () => {
-    expect(readReference('SICP 1.2', '[[@Structure and Interpretation]]\n\n## Captura\n\n## Minha síntese\n\n## Testes').written).toBe(false);
-    expect(readReference('Databases', `[[@TYCS]]\n\nDatabases\n\nLink: https://a.dev/${'x'.repeat(200)}`).written).toBe(false);
-    expect(readReference('SICP 1.1', `## Captura\n\n- ${'texto próprio '.repeat(10)}`).written).toBe(true);
-    expect(readReference('Diagrama', '![](zk:draw/abc)').written).toBe(true);
+  it('o link da linha do ponto não muda a ordem das partes', () => {
+    const r = readReference('[[^C-Comp]]\n\n> **Parei em:** [[@Parte 2]], tópico\n\n1. [[Parte 1]]\n2. [[Parte 2]]');
+    expect(r.links.map((l) => l.title)).toEqual(['C-Comp', 'Parte 1', 'Parte 2']);
   });
 });
 
@@ -38,7 +36,7 @@ describe('setStopPoint', () => {
     expect(setStopPoint('', 'a\nb')).toBe('> **Parei em:** a b');
   });
   it('o que grava é o que lê', () => {
-    expect(readReference('', setStopPoint(body, '[[@Do Zero ao Júnior]], aula 2')).stop).toBe('[[@Do Zero ao Júnior]], aula 2');
+    expect(readReference(setStopPoint(body, '[[@Do Zero ao Júnior]], aula 2')).stop).toBe('[[@Do Zero ao Júnior]], aula 2');
     expect(plainStop('[[@Do Zero ao Júnior]], [[X|aula 2]]')).toBe('Do Zero ao Júnior, aula 2');
   });
 });

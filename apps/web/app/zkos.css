@@ -1982,15 +1982,6 @@ button.zk-flow-step,
   padding: 0;
   color: var(--zk-dim);
 }
-.zk-refs-mark {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border: 1.5px solid var(--zk-source);
-}
-.zk-refs-mark[data-full] {
-  background: var(--zk-source);
-}
 .zk-refs-from {
   color: var(--zk-source);
   font-size: calc(17px * var(--zk-read-scale, 1));
