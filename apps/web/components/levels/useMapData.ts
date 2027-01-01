@@ -159,7 +159,7 @@ export function useMapData(): MapData {
     return zettels.filter((z) => !z.tags.some((t) => excluded.has(t)));
   }, [zettels, excludedTags]);
 
-  // --- ordem da estrada: vem do corpo dos hubs ---
+  // --- ordem das notas: vem do corpo dos hubs ---
   const [cited, setCited] = useState<Map<string, Cited>>(() => new Map());
   const idByTitle = useMemo(() => {
     const m = new Map<string, string>();
@@ -241,7 +241,7 @@ export function useMapData(): MapData {
   }, [ready, atlas, zettels, cited]);
 
   // --- reconciliação: cidade que nasceu, sumiu ou cresceu ---
-  /** Ilhas geradas sem a ordem da estrada (corpo não baixado): só em memória. */
+  /** Ilhas geradas sem a ordem das notas (corpo não baixado): só em memória. */
   const [drafts, setDrafts] = useState<Map<string, MapIslandData>>(() => new Map());
 
   useEffect(() => {
@@ -253,7 +253,7 @@ export function useMapData(): MapData {
     const metas = new Map(zettels.map((z) => [z.id, z]));
     const ordered = new Set(atlas.ordered);
     const degree = (id: string) => atlas.degree.get(id) ?? 0;
-    /** Situação da ordem da estrada desta ilha. */
+    /** Situação da ordem das notas desta ilha. */
     const orderOf = (i: AtlasIsland): 'loading' | 'fresh' | 'stale' => {
       if (i.kind !== 'hub') return 'fresh';
       let all: 'fresh' | 'stale' = 'fresh';

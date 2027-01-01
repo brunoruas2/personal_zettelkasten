@@ -82,7 +82,7 @@ export interface Scene {
 
 const shapes = new WeakMap<City[], { geo: IslandGeometry; paths: IslandPaths; of: string }>();
 
-/** Contornos de uma ilha; guardados enquanto as cidades e a estrada não mudam. */
+/** Contornos de uma ilha; guardados enquanto as cidades e as linhas não mudam. */
 function shapeOf(v: IslandView): { geo: IslandGeometry; paths: IslandPaths } {
   const of = islandRoads(v, v.cities);
   const hit = shapes.get(v.cities);
@@ -175,7 +175,10 @@ export function buildScene(cluster: ClusterView | undefined, links: Link[]): Sce
   };
 }
 
-/** Trajetos do tráfego: notas seguidas já estudadas e pares de ilhas vizinhas. */
+/** Carros por ilha. */
+const MAX_CARS = 5;
+
+/** Trajetos do tráfego: ligações entre notas já estudadas e pares de ilhas vizinhas. */
 export interface Traffic {
   runs: { pts: [number, number][]; len: number }[];
   ships: { x: number; y: number; rx: number; ry: number; a: number }[];
@@ -184,25 +187,22 @@ export interface Traffic {
 export function buildTraffic(scene: Scene, studied: (city: number) => boolean): Traffic {
   const runs: Traffic['runs'] = [];
   for (const { view } of scene.islands) {
-    if (view.kind !== 'hub') continue;
-    let pts: [number, number][] = [];
-    let len = 0;
-    const close = () => {
-      if (pts.length > 1) runs.push({ pts, len });
-      pts = [];
-      len = 0;
-    };
-    for (const id of view.trunk) {
-      const i = scene.indexById.get(id);
-      if (i === undefined || !studied(i)) {
-        close();
-        continue;
-      }
-      const last = pts[pts.length - 1];
-      if (last) len += Math.hypot(scene.xs[i] - last[0], scene.ys[i] - last[1]);
-      pts.push([scene.xs[i], scene.ys[i]]);
+    const open = view.children.flatMap((c): [number, number][] => {
+      const a = scene.indexById.get(c.parent);
+      const b = scene.indexById.get(c.id);
+      return a !== undefined && b !== undefined && studied(a) && studied(b) ? [[a, b]] : [];
+    });
+    const cars = Math.min(MAX_CARS, open.length);
+    for (let k = 0; k < cars; k++) {
+      const [a, b] = open[Math.floor((k * open.length) / cars)];
+      runs.push({
+        pts: [
+          [scene.xs[a], scene.ys[a]],
+          [scene.xs[b], scene.ys[b]],
+        ],
+        len: Math.hypot(scene.xs[b] - scene.xs[a], scene.ys[b] - scene.ys[a]),
+      });
     }
-    close();
   }
   const mids = scene.islands.map((i) => [i.x + i.geo.x + i.geo.w / 2, i.y + i.geo.y + i.geo.h / 2]);
   const ships: Traffic['ships'] = [];

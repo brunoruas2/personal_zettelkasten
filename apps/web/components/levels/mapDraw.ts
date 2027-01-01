@@ -108,7 +108,7 @@ function toWorld(ctx: CanvasRenderingContext2D, v: View, w: number, h: number, d
   ctx.setTransform(s, 0, 0, s, (w / 2 - (v.cx - x) * v.scale) * dpr, (h / 2 - (v.cy - y) * v.scale) * dpr);
 }
 
-/** Mar, ilhas, cidades, estradas e nomes. Devolve os nomes de ilha clicáveis. */
+/** Mar, ilhas, cidades, linhas e nomes. Devolve os nomes de ilha clicáveis. */
 export function drawMap(ctx: CanvasRenderingContext2D, v: View, w: number, h: number, dpr: number, p: MapPaint): LabelBox[] {
   const { scene, states, lit, text: k } = p;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

@@ -187,14 +187,10 @@ export function islandGeometry(key: string, cities: City[]): IslandGeometry {
   };
 }
 
-/** Estrada (notas do hub em ordem) e ruas (pai → filho). */
-export function islandRoads(island: Pick<AtlasIsland, 'kind' | 'trunk' | 'children'>, cities: City[]): string {
+/** Linhas de pai para filho: só entre notas com link. Notas da mesma hub note não se ligam por isso. */
+export function islandRoads(island: Pick<AtlasIsland, 'children'>, cities: City[]): string {
   const at = new Map(cities.map((c) => [c.id, `${c.x.toFixed(1)} ${c.y.toFixed(1)}`]));
   let d = '';
-  if (island.kind === 'hub') {
-    const pts = island.trunk.map((id) => at.get(id)).filter((p) => p !== undefined);
-    if (pts.length > 1) d += `M${pts.join('L')}`;
-  }
   for (const c of island.children) {
     const a = at.get(c.parent);
     const b = at.get(c.id);

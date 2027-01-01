@@ -145,14 +145,14 @@ describe('reconcileIsland', () => {
 });
 
 describe('geometria e arquipélago', () => {
-  it('cada cidade tem território e a estrada liga os capítulos', () => {
+  it('cada cidade tem território e só pai e filho têm linha', () => {
     const isle = { ...make(9), children: [{ id: 'f', parent: 'n3' }] };
     const { cities } = reconcileIsland(isle, () => 2, null);
     const g = islandGeometry(isle.key, cities);
     expect(g.cells.every((d) => d.startsWith('M') && d.endsWith('Z'))).toBe(true);
     expect(g.land + g.shallow + g.deep + g.cells.join('')).not.toMatch(/NaN|Infinity/);
-    expect(islandRoads(isle, cities).match(/M/g)).toHaveLength(2);
-    expect(islandRoads({ ...isle, kind: 'family' }, cities).match(/M/g)).toHaveLength(1);
+    expect(islandRoads(isle, cities).match(/[ML]/g)).toEqual(['M', 'L']);
+    expect(islandRoads({ children: [] }, cities)).toBe('');
   });
 
   it('ilhas não se tocam, nem depois de uma encostar na outra', () => {

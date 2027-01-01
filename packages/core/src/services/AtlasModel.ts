@@ -47,7 +47,7 @@ export interface AtlasIsland {
   kind: IslandKind;
   /** Zettel que dá nome à ilha; `null` nas soltas. */
   root: string | null;
-  /** Cidades sem pai na ilha, em ordem (no hub, a estrada). */
+  /** Cidades sem pai na ilha, em ordem (no hub, a do corpo). */
   trunk: string[];
   /** Filhos em ordem de nascimento: o pai sempre vem antes. */
   children: AtlasChild[];
