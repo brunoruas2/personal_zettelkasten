@@ -25,7 +25,11 @@ Acesse a base só pelas tools do MCP do Zettelkasten, citadas pelo nome. A fonte
 2. `read_zettel` de cada referência: a linha `> **Parei em:**` diz o ponto. Falta a linha? Pergunte onde ela parou.
 3. Mostre uma linha por material, com o ponto, e pergunte qual seguir. Com um só, siga direto. Se ela já disse o que quer, não pergunte.
 
-**Material novo:** busque antes (`search_zettels`). Não existe? Crie o livro ou curso com `create_zettel` (`type: "referencia"`), com o link da fonte, e acrescente-o a "Estudando no momento" como `[[@Título]]`. Capítulo só vira zettel quando for estudado, também `referencia`, com `[[@Livro]]`. Não monte o plano inteiro. Sem o tipo `referencia`, peça à pessoa que o crie.
+**Material novo:** busque antes (`search_zettels`). Não existe? Crie o livro ou curso com `create_zettel` (`type: "referencia"`), com o link da fonte, e acrescente-o a "Estudando no momento" como `[[@Título]]`. Capítulo só vira zettel quando for estudado, também `referencia`, com `[[@Livro]]`. Não monte o plano inteiro.
+
+**Referência dentro de referência** (guia, área, livro, capítulo): a de dentro aponta para cima com `[[@Pai]]`, e a de cima lista a de dentro com `[[Filho]]` comum. Ao criar uma, acrescente-a à lista do pai, se ainda não estiver: é por essa lista que o Mapa acha o cluster dos átomos. A do topo leva `[[^Cluster]]`; se não souber qual, pergunte.
+
+Sem o tipo `referencia`, peça à pessoa que o crie.
 
 ## 2. Mergulhar na fonte
 
