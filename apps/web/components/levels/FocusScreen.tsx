@@ -9,7 +9,7 @@ import { useLevelsStore } from '../../store/useLevelsStore';
 import { useZettelStore } from '../../store/useZettelStore';
 import { useLinkIndex } from '../../hooks/useLinkIndex';
 import { ZettelWindow } from './ZettelWindow';
-import { ConnectionsColumn } from './ConnectionsColumn';
+import { ConnectionsBar } from './ConnectionsBar';
 import { useLevelActions } from './actions';
 import { useLevelsEnv } from './LevelsContext';
 import { discardIfEmpty } from './newNote';
@@ -17,7 +17,7 @@ import { toggleTwoColumns, useTwoColumns } from '../../lib/twoColumns';
 
 /**
  * Nível 1 · Foco: um zettel em janela grande, leitura e edição no mesmo lugar.
- * Desktop: coluna "Conexões" ao lado; celular: só o zettel (conexões na Mesa).
+ * Desktop: barra "Conexões" embaixo, recolhível; celular: só o zettel (conexões na Mesa).
  */
 export function FocusScreen() {
   const focusId = useLevelsStore((s) => s.focusId);
@@ -99,7 +99,7 @@ export function FocusScreen() {
             </div>
           )
         }
-        side={isMobile ? undefined : <ConnectionsColumn id={focusId} onOpen={(id) => void actions.focus(id)} />}
+        bottom={isMobile ? undefined : <ConnectionsBar id={focusId} count={linkCount} onOpen={(id) => void actions.focus(id)} />}
       />
       {publicOpen && <PublicLinkDialog link={publicLink} onClose={() => setPublicOpen(false)} />}
     </div>

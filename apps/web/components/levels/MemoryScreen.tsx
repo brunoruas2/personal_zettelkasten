@@ -12,7 +12,7 @@ import { ZettelWindow } from './ZettelWindow';
 import { useLevelActions } from './actions';
 import { DEFAULT_ACCENT, useLevelsEnv } from './LevelsContext';
 import { zkCode } from './format';
-import { ConnectionLists } from './ConnectionsColumn';
+import { ConnectionLists } from './ConnectionsBar';
 import { editedAgo } from '../../lib/editedAgo';
 
 /** Desktop: nomes dos zettels abertos na Mesa; clicar torna o zettel ativo. */
@@ -72,7 +72,7 @@ function MobileConnections({ focusId, onOpen }: { focusId: string; onOpen: (id: 
         <span aria-hidden="true">{open ? '▾' : '▸'}</span>
       </button>
       {open && (
-        <div className="flex max-h-[40vh] flex-col gap-2 overflow-y-auto px-3 pb-3">
+        <div className="flex max-h-[40vh] flex-col gap-4 overflow-y-auto px-3 pb-3 pt-1">
           <ConnectionLists id={focusId} onOpen={onOpen} />
         </div>
       )}

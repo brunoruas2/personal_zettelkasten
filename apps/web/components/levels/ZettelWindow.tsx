@@ -189,8 +189,8 @@ export interface ZettelWindowProps {
    * `azm-codeflow`: só leitura, com TEXTO/FLUXO para alternar. Só o Foco liga.
    */
   flow?: boolean;
-  /** Coluna à direita (Foco no desktop: conexões). */
-  side?: ReactNode;
+  /** Faixa acima dos botões e do rodapé (Foco no desktop: conexões). */
+  bottom?: ReactNode;
   className?: string;
   style?: CSSProperties;
   label?: string;
@@ -225,7 +225,7 @@ export function ZettelWindow({
   menuActions,
   twoColumns: twoColumnsAllowed = false,
   flow: flowAllowed = false,
-  side,
+  bottom,
   className = '',
   style,
   label,
@@ -709,6 +709,7 @@ export function ZettelWindow({
                   {readingContent(true)}
                 </div>
               )}
+              {bottom}
               {!compact && actions}
               {!compact && (
                 <StatusBar
@@ -751,6 +752,7 @@ export function ZettelWindow({
                   <p className={`zk-display text-[length:calc(20px*var(--zk-read-scale,1))] text-zk-dim ${pad} py-4`}>carregando…</p>
                 )}
               </div>
+              {bottom}
               <StatusBar
                 mode="edit"
                 left={
@@ -827,6 +829,7 @@ export function ZettelWindow({
                   </div>
                 )}
               </div>
+              {bottom}
               {actions}
               <StatusBar
                 mode="read"
@@ -849,7 +852,6 @@ export function ZettelWindow({
             </>
           )}
         </div>
-        {side}
       </div>
     </Win>
   );
