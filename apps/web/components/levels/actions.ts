@@ -6,6 +6,7 @@ import { useLevelsStore } from '../../store/useLevelsStore';
 import { useZettelStore } from '../../store/useZettelStore';
 import { useDeleteRequestStore } from '../../store/useDeleteRequestStore';
 import { useExportRequestStore } from '../../store/useExportRequestStore';
+import { useRefsStore } from '../../store/useRefsStore';
 import { flushActiveEdit } from './ZettelWindow';
 
 /**
@@ -39,6 +40,14 @@ export function useLevelActions() {
       go: async (level: Level) => {
         await flushActiveEdit();
         st().go(level);
+      },
+      /** Grava a edição pendente e abre (ou fecha) a tela de referências. */
+      toggleRefs: async () => {
+        const refs = useRefsStore.getState();
+        if (refs.open) return refs.close();
+        await flushActiveEdit();
+        if (st().editing) st().stopEdit();
+        refs.show();
       },
       /** Grava a edição pendente e abre a confirmação de exclusão. */
       requestDelete: async (id: string) => {

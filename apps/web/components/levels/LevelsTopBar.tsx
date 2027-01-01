@@ -1,9 +1,9 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { Level } from '@zettelkasten/core';
 import { useLevelsStore } from '../../store/useLevelsStore';
-import { useZettelStore } from '../../store/useZettelStore';
+import { useRefsStore } from '../../store/useRefsStore';
 import { useSyncStore } from '../../store/useSyncStore';
 import type { SyncStatus } from '../../lib/sync';
 import { NeonButton } from '../zkos';
@@ -20,15 +20,15 @@ const SYNC: Record<SyncStatus, { text: string; color: string }> = {
   error: { text: 'SYNC ✕ ERRO', color: '#ff6b6b' },
 };
 
-const LEVEL_TAG: Record<Level, string> = {
-  focus: '1 · FOCO',
-  memory: '2 · MESA',
-  map: '3 · MAPA',
-};
+/** Páginas da barra de navegação: os três níveis e a tela de referências. */
+type Page = Level | 'refs';
+const PAGES: Page[] = ['focus', 'memory', 'map', 'refs'];
+const PAGE_LABEL: Record<Page, string> = { focus: 'FOCO', memory: 'MESA', map: 'MAPA', refs: 'REFS' };
+const PAGE_KEY: Record<Page, string> = { focus: '1', memory: '2', map: '3', refs: 'R' };
 
 /**
- * Barra de sistema do fluxo: marca ZK//OS, nível atual, busca, nova nota,
- * trilha (desktop), estado do sync e menu (Tags, Configurações, Passkeys…).
+ * Barra de sistema do fluxo: marca ZK//OS, busca, nova nota,
+ * navegação entre as páginas (desktop), estado do sync e menu (Tags, Configurações, Passkeys…).
  */
 export function LevelsTopBar({
   onSearch,
@@ -41,14 +41,13 @@ export function LevelsTopBar({
 }) {
   const { isMobile, isLandscape } = useLevelsEnv();
   const level = useLevelsStore((s) => s.level);
-  const focusId = useLevelsStore((s) => s.focusId);
-  const trail = useLevelsStore((s) => s.trail);
-  const zettels = useZettelStore((s) => s.zettels);
+  const consulted = useLevelsStore((s) => s.consulted.length);
+  const refsOpen = useRefsStore((s) => s.open);
+  const page: Page = refsOpen ? 'refs' : level;
   const status = useSyncStore((s) => s.status);
   const actions = useLevelActions();
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const titles = useMemo(() => new Map(zettels.map((z) => [z.id, z.title])), [zettels]);
   const sync = SYNC[status];
 
   const menu = (
@@ -77,7 +76,6 @@ export function LevelsTopBar({
       className={`relative z-30 flex flex-none items-center gap-3 border-b-2 border-zk-cyan bg-zk-panel px-3 lg:gap-4 lg:px-5 ${isLandscape ? 'min-h-11' : 'min-h-14'}`}
     >
       <div className={`zk-display tracking-widest text-zk-magenta lg:text-[length:calc(32px*var(--zk-read-scale,1))] ${isLandscape ? 'text-[length:calc(22px*var(--zk-read-scale,1))]' : 'text-[length:calc(28px*var(--zk-read-scale,1))]'}`}>ZK//OS</div>
-      <div className={`zk-display border border-zk-cyan px-2 text-zk-cyan lg:text-[length:calc(20px*var(--zk-read-scale,1))] ${isLandscape ? 'text-[length:calc(16px*var(--zk-read-scale,1))] leading-tight' : 'text-[length:calc(18px*var(--zk-read-scale,1))] leading-tight'}`}>{LEVEL_TAG[level]}</div>
 
       {!isMobile && (
         <>
@@ -85,7 +83,7 @@ export function LevelsTopBar({
             type="button"
             onClick={onSearch}
             aria-label="Buscar ou criar nota"
-            className="flex min-h-10 w-[300px] flex-none cursor-text items-center gap-2 border bg-zk-inset px-3 text-left text-[length:calc(14px*var(--zk-read-scale,1))] text-zk-dim"
+            className="flex min-h-10 w-[300px] min-w-[72px] cursor-text overflow-hidden whitespace-nowrap items-center gap-2 border bg-zk-inset px-3 text-left text-[length:calc(14px*var(--zk-read-scale,1))] text-zk-dim"
             style={{ borderColor: '#2a6f80' }}
           >
             <span className="zk-display text-[length:calc(22px*var(--zk-read-scale,1))] text-zk-green">&gt;</span>
@@ -95,22 +93,20 @@ export function LevelsTopBar({
             + NOVA
           </NeonButton>
           <div aria-hidden="true" className="h-[26px] w-px bg-zk-line" />
-          <nav aria-label="Caminho" className="flex min-w-0 items-center gap-1 overflow-hidden">
-            <span className="zk-display text-[length:calc(20px*var(--zk-read-scale,1))] text-zk-dim">~/zk</span>
-            {trail.map((id) => {
-              const on = id === focusId;
+          <nav aria-label="Páginas" className="flex min-w-[140px] flex-initial items-center gap-1 overflow-x-auto [flex-shrink:0.2]">
+            {PAGES.map((p) => {
+              const on = p === page;
               return (
-                <span key={id} className="flex min-w-0 items-center gap-1">
-                  <span aria-hidden="true" className="text-zk-dim">/</span>
-                  <button
-                    type="button"
-                    onClick={() => void actions.focus(id)}
-                    className="zk-display min-h-10 max-w-[150px] truncate px-2 text-[length:calc(20px*var(--zk-read-scale,1))]"
-                    style={{ background: on ? 'var(--zk-cyan)' : 'transparent', color: on ? 'var(--zk-black)' : 'var(--zk-text)' }}
-                  >
-                    {titles.get(id)?.trim() || 'Sem título'}
-                  </button>
-                </span>
+                <button
+                  key={p}
+                  type="button"
+                  aria-current={on ? 'page' : undefined}
+                  title={`Alt+${PAGE_KEY[p]}`}
+                  onClick={() => void (p === 'refs' ? !on && actions.toggleRefs() : actions.go(p))}
+                  className="zk-tab"
+                >
+                  {p === 'memory' ? `MESA [${consulted}]` : PAGE_LABEL[p]}
+                </button>
               );
             })}
           </nav>

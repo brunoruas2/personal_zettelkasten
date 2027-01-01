@@ -4,13 +4,15 @@ import { useEffect, useRef } from 'react';
 import { backStep, type Level, type LevelsState } from '@zettelkasten/core';
 import { useZettelStore } from '../../store/useZettelStore';
 import { levelsSnapshot, useLevelsStore } from '../../store/useLevelsStore';
+import { useRefsStore } from '../../store/useRefsStore';
 import { getRecentIds } from '../../lib/recentZettels';
 
 const LEVELS: Level[] = ['focus', 'memory', 'map'];
 
 /** Quantas entradas de histórico o estado atual "deve" ter empilhadas. */
 function depthOf(s: LevelsState): number {
-  return (s.level === 'map' ? 2 : s.level === 'memory' ? 1 : 0) + (s.editing ? 1 : 0);
+  const refs = useRefsStore.getState();
+  return (s.level === 'map' ? 2 : s.level === 'memory' ? 1 : 0) + (s.editing ? 1 : 0) + (refs.open ? 1 : 0) + (refs.detail ? 1 : 0);
 }
 
 /** Grava `?z=` e `?v=` em `/` sem empilhar histórico (spec: level-navigation). */
@@ -27,7 +29,7 @@ function writeUrl(s: LevelsState): void {
  *  - na primeira vez com o índice pronto, escolhe o foco (`?z=`, depois o
  *    último visitado, depois o mais recente) e o nível (`?v=`);
  *  - espelha foco e nível na URL;
- *  - voltar do sistema encerra a edição, depois volta de nível, e só então
+ *  - voltar do sistema fecha a tela de referências (spec reference-shelf), encerra a edição, depois volta de nível, e só então
  *    sai do app (uma entrada de histórico por degrau de profundidade);
  *  - poda ids apagados quando o índice muda.
  */
@@ -62,6 +64,18 @@ export function useLevelsSync(): void {
   useEffect(() => {
     let pushed = 0;
     let ignore = 0;
+    let queued = false;
+    let off = false;
+
+    // Ir a um zettel com as referências abertas mexe nos dois stores: uma conta só.
+    const schedule = () => {
+      if (queued) return;
+      queued = true;
+      queueMicrotask(() => {
+        queued = false;
+        if (!off) sync();
+      });
+    };
 
     const sync = () => {
       const s = levelsSnapshot();
@@ -85,14 +99,20 @@ export function useLevelsSync(): void {
       }
       if (pushed === 0) return;
       pushed -= 1;
+      const refs = useRefsStore.getState();
+      if (refs.detail) return refs.closeDetail();
+      if (refs.open) return refs.close();
       const { state } = backStep(levelsSnapshot());
       useLevelsStore.getState().apply(state);
     };
 
-    const unsub = useLevelsStore.subscribe(sync);
+    const unsub = useLevelsStore.subscribe(schedule);
+    const unsubRefs = useRefsStore.subscribe(schedule);
     window.addEventListener('popstate', onPop);
     return () => {
+      off = true;
       unsub();
+      unsubRefs();
       window.removeEventListener('popstate', onPop);
     };
   }, []);

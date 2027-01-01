@@ -23,6 +23,8 @@ import { useTypesStore } from '../../store/useTypesStore';
 import { FocusScreen } from './FocusScreen';
 import { MemoryScreen, MemoryList } from './MemoryScreen';
 import { MapScreen } from './MapScreen';
+import { ReferencesScreen } from './ReferencesScreen';
+import { useRefsStore } from '../../store/useRefsStore';
 import { GrowthPopup } from './GrowthPopup';
 import { LevelsTopBar } from './LevelsTopBar';
 import { LevelsEnvProvider, useLevelsEnv } from './LevelsContext';
@@ -127,14 +129,15 @@ function LevelsInner() {
       else if (a === 'capture') setCapture(true);
       else if (a === 'search') setSearch({});
       else if (a === 'palette') setPalette(true);
+      else if (a === 'refs') void actions.toggleRefs();
       else if (a === 'tags' || a === 'types' || a === 'settings' || a === 'passkeys') setModal(a);
     },
-    [onNew],
+    [onNew, actions],
   );
 
   const overlayOpen = !!search || !!modal || capture || palette || !!deleteMeta || !!exportId;
 
-  // Atalhos globais: Alt+B busca, Ctrl/⌘+K paleta, Alt+, configurações, Alt+Z zettel anterior, Alt+1/2/3 níveis.
+  // Atalhos globais: Alt+B busca, Ctrl/⌘+K paleta, Alt+, configurações, Alt+Z zettel anterior, Alt+1/2/3 níveis, Alt+R referências.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
@@ -151,9 +154,12 @@ function LevelsInner() {
       } else if (e.altKey && e.code === 'Comma' && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
         setModal('settings');
+      } else if (e.altKey && e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.repeat) {
+        e.preventDefault();
+        if (!overlayOpen) void actions.toggleRefs();
       } else if (e.altKey && e.code === 'KeyZ' && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.repeat) {
         const lv = useLevelsStore.getState();
-        if (overlayOpen || lv.level !== 'focus' || lv.editing) return;
+        if (overlayOpen || useRefsStore.getState().open || lv.level !== 'focus' || lv.editing) return;
         // Folha de papel: com o cursor no editor ou num campo, Alt+Z é do texto.
         const t = e.target as HTMLElement | null;
         if (t?.closest?.('input, textarea, select, [contenteditable="true"], .ProseMirror')) return;
@@ -183,6 +189,7 @@ function LevelsInner() {
     { id: 'lv-map', label: 'Ir para o Mapa', keys: 'Alt+3', run: () => void actions.go('map') },
     ...(focusId ? [{ id: 'delete-focus', label: 'Apagar zettel em foco', run: () => void actions.requestDelete(focusId) }] : []),
     ...(focusId ? [{ id: 'export-focus', label: 'Exportar PDF do zettel em foco', run: () => void actions.requestExport(focusId) }] : []),
+    { id: 'refs', label: 'Referências', keys: 'Alt+R', run: () => void actions.toggleRefs() },
     { id: 'tags', label: 'Tags', run: () => setModal('tags') },
     { id: 'types', label: 'Tipos de zettel', run: () => setModal('types') },
     { id: 'settings', label: 'Configurações', keys: 'Alt+,', run: () => setModal('settings') },
@@ -308,6 +315,7 @@ function DesktopLevels() {
   const zettels = useZettelStore((s) => s.zettels);
   const focusTitle = useMemo(() => zettels.find((z) => z.id === focusId)?.title.trim() || 'Sem título', [zettels, focusId]);
   const second = level !== 'focus';
+  const refsOpen = useRefsStore((s) => s.open);
 
   // Esc volta do mapa expandido (nível Mapa) à Mesa (fora de campo de texto e sem edição).
   useEffect(() => {
@@ -316,7 +324,7 @@ function DesktopLevels() {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-      if (useLevelsStore.getState().editing !== null) return;
+      if (useLevelsStore.getState().editing !== null || useRefsStore.getState().open) return;
       void actions.go('memory');
     };
     window.addEventListener('keydown', onKey);
@@ -324,7 +332,9 @@ function DesktopLevels() {
   }, [maximized, actions]);
 
   return (
+    <>
     <div
+      inert={refsOpen}
       className="zk-levels-track absolute inset-x-0 top-0"
       style={{ height: '200%', transform: `translateY(${second ? '-50%' : '0'})`, transition: TRACK_TRANSITION }}
     >
@@ -334,12 +344,12 @@ function DesktopLevels() {
         </div>
         <div className="absolute inset-x-0 bottom-3 flex justify-center">
           <NeonButton variant="hot" onClick={() => void actions.go('memory')} style={{ fontSize: zkFont(24), minHeight: 50, padding: '0 28px' }}>
-            ▼ ABAIXAR PARA AS REFERÊNCIAS [{consulted.length}]
+            ▼ ABAIXAR PARA A MESA [{consulted.length}]
           </NeonButton>
         </div>
       </section>
 
-      <section aria-label="Referências" aria-hidden={!second} className="zk-desk relative h-1/2 overflow-hidden">
+      <section aria-label="Mesa e Mapa" aria-hidden={!second} className="zk-desk relative h-1/2 overflow-hidden">
         <div className="absolute inset-x-0 top-3 flex justify-center">
           <NeonButton variant="hot" onClick={() => void actions.go('focus')} style={{ fontSize: zkFont(21) }}>
             ▲ SUBIR AO FOCO · {focusTitle.toUpperCase()}
@@ -364,25 +374,30 @@ function DesktopLevels() {
         </div>
       </section>
     </div>
+    {refsOpen && <ReferencesScreen />}
+    </>
   );
 }
 
 const MOBILE_LEVELS = ['focus', 'memory', 'map'] as const;
+const MOBILE_PAGES = [...MOBILE_LEVELS, 'refs'] as const;
 
-/** Celular: três telas (Foco, Mesa, Mapa) e barra de níveis fixa embaixo. */
+/** Celular: três telas (Foco, Mesa, Mapa), a de referências por cima e barra fixa embaixo. */
 function MobileLevels(): ReactNode {
   const level = useLevelsStore((s) => s.level);
   const editing = useLevelsStore((s) => s.editing);
   const consulted = useLevelsStore((s) => s.consulted);
   const { isLandscape } = useLevelsEnv();
   const actions = useLevelActions();
+  const refsOpen = useRefsStore((s) => s.open);
   const idx = MOBILE_LEVELS.indexOf(level);
-  const labels = { focus: 'FOCO', memory: `MESA [${consulted.length}]`, map: 'MAPA' } as const;
+  const labels = { focus: 'FOCO', memory: `MESA [${consulted.length}]`, map: 'MAPA', refs: 'REFS' } as const;
 
   return (
     <div className={`absolute inset-0 flex ${isLandscape ? 'flex-row' : 'flex-col'}`}>
       <div className="relative min-h-0 min-w-0 flex-1 overflow-clip" onScroll={keepUnscrolled}>
         <div
+          inert={refsOpen}
           className="zk-levels-track absolute inset-x-0 top-0"
           style={{ height: '300%', transform: `translateY(-${(idx * 100) / 3}%)`, transition: TRACK_TRANSITION }}
         >
@@ -396,6 +411,7 @@ function MobileLevels(): ReactNode {
             <MapScreen />
           </section>
         </div>
+        {refsOpen && <ReferencesScreen />}
       </div>
       {/* Em edição a barra de formatação do editor ocupa o rodapé. */}
       {editing === null && (
@@ -407,15 +423,15 @@ function MobileLevels(): ReactNode {
               : 'flex h-[72px] flex-none gap-[6px] bg-zk-bg px-2 pb-[max(8px,env(safe-area-inset-bottom))] pt-2'
           }
         >
-          {MOBILE_LEVELS.map((l) => {
-            const on = l === level;
+          {MOBILE_PAGES.map((l) => {
+            const on = l === (refsOpen ? 'refs' : level);
             return (
               <button
                 key={l}
                 type="button"
                 aria-current={on ? 'page' : undefined}
-                onClick={() => void actions.go(l)}
-                className={`zk-display flex-1 border text-[length:calc(22px*var(--zk-read-scale,1))] leading-none ${isLandscape ? 'w-11' : 'min-h-[56px]'}`}
+                onClick={() => void (l === 'refs' ? !on && actions.toggleRefs() : actions.go(l))}
+                className={`zk-display flex-1 border text-[length:calc(20px*var(--zk-read-scale,1))] leading-none ${isLandscape ? 'w-11' : 'min-h-[56px]'}`}
                 style={{
                   ...(isLandscape ? { writingMode: 'vertical-rl', transform: 'rotate(180deg)' } : null),
                   borderColor: 'var(--zk-cyan)',

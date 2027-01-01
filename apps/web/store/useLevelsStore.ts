@@ -17,6 +17,7 @@ import {
 } from '@zettelkasten/core';
 import { useZettelStore } from './useZettelStore';
 import { pushRecent } from '../lib/recentZettels';
+import { useRefsStore } from './useRefsStore';
 
 /**
  * Estado da navegação em três níveis (Foco, Mesa, Mapa). A lógica das
@@ -67,10 +68,14 @@ export const useLevelsStore = create<LevelsState & LevelsActions>((set, get) => 
     const { links } = useZettelStore.getState();
     pushRecent(id);
     set(focusOn(get(), id, links, isVisibleFn()));
+    useRefsStore.getState().close();
   },
   consult: (id) => set(consult(get(), id)),
   dismiss: (id) => set(dismiss(get(), id)),
-  go: (level) => set(goLevel(get(), level)),
+  go: (level) => {
+    set(goLevel(get(), level));
+    useRefsStore.getState().close();
+  },
   startEdit: (where) => set(startEditing(get(), where)),
   stopEdit: () => set(stopEditing(get())),
   apply: (state) => set(state),

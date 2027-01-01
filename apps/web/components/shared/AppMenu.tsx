@@ -15,7 +15,7 @@ const SYNC_LABEL: Record<SyncStatus, string> = {
   error: 'Erro de sincronização',
 };
 
-export type MenuAction = 'new' | 'capture' | 'search' | 'tags' | 'types' | 'settings' | 'passkeys' | 'palette';
+export type MenuAction = 'new' | 'capture' | 'search' | 'refs' | 'tags' | 'types' | 'settings' | 'passkeys' | 'palette';
 
 /** Menu principal do ZK//OS: usuário, sync, ações e sair. */
 export function AppMenu({
@@ -55,6 +55,7 @@ export function AppMenu({
     { action: 'capture', label: 'Captura rápida', hint: keysOf('capture') },
     { action: 'palette', label: 'Paleta de comandos', hint: keysOf('palette') },
     { action: 'search', label: 'Buscar', hint: keysOf('search') },
+    { action: 'refs', label: 'Referências', hint: keysOf('refs') },
     { action: 'tags', label: 'Tags' },
     { action: 'types', label: 'Tipos de zettel' },
     { action: 'settings', label: 'Configurações', hint: keysOf('settings') },

@@ -5,6 +5,7 @@
 const KEYS: Record<string, string> = {
   palette: 'Ctrl K',
   search: 'Alt B',
+  refs: 'Alt R',
   settings: 'Alt ,',
 };
 

@@ -1799,3 +1799,280 @@ button.zk-flow-step,
 @media (pointer: coarse) {
   .zk-flow-snippet-head { min-height: 44px; }
 }
+
+/* Navegação entre as páginas, na barra do topo (desktop). */
+.zk-tab {
+  flex: none;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1.5px solid transparent;
+  background: transparent;
+  color: var(--zk-cyan);
+  font-family: var(--font-terminal), monospace;
+  font-size: calc(20px * var(--zk-read-scale, 1));
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.zk-tab:hover {
+  border-color: var(--zk-cyan);
+}
+.zk-tab[aria-current] {
+  background: var(--zk-cyan);
+  color: var(--zk-black);
+}
+
+/* Tela de referências (spec reference-shelf). */
+.zk-refs {
+  font-size: calc(19px * var(--zk-read-scale, 1));
+  line-height: 1.3;
+}
+.zk-refs ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.zk-refs-h {
+  margin: 0 0 8px;
+  color: var(--zk-amber);
+  font-size: calc(20px * var(--zk-read-scale, 1));
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+.zk-refs-empty {
+  margin: 0;
+  color: var(--zk-dim);
+}
+.zk-refs-study {
+  flex: none;
+  max-height: 38%;
+  overflow-y: auto;
+  padding: 14px 18px;
+  border-bottom: 1.5px solid var(--zk-line);
+}
+.zk-refs-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 12px;
+}
+.zk-refs-cols {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: minmax(260px, 27%) minmax(0, 1fr) minmax(220px, 23%);
+}
+.zk-refs-shelf {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 12px 14px 18px;
+  border-right: 1.5px solid var(--zk-line);
+}
+.zk-refs-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.zk-refs-head {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 20px;
+  border-bottom: 1.5px solid var(--zk-line);
+}
+.zk-refs-parts,
+.zk-refs-born {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 20px;
+}
+.zk-refs-parts {
+  flex: 1;
+}
+.zk-refs-parts > *,
+.zk-refs-born > * {
+  flex-shrink: 0;
+}
+.zk-refs-born {
+  border-left: 1.5px solid var(--zk-line);
+  background: var(--zk-bg-panel);
+}
+.zk-refs-title {
+  margin: 0;
+  color: var(--zk-cyan);
+  font-size: calc(25px * var(--zk-read-scale, 1));
+  font-weight: 400;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.zk-refs-stop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.zk-refs-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1.5px solid var(--zk-amber);
+  border-radius: 0;
+  background: var(--zk-bg-inset);
+  color: var(--zk-text);
+  font: inherit;
+}
+.zk-refs .zk-refs-toggle {
+  border-color: var(--zk-amber);
+  color: var(--zk-amber);
+}
+.zk-refs .zk-refs-toggle:hover:not(:disabled) {
+  background: var(--zk-amber);
+  color: var(--zk-black);
+}
+.zk-refs-crumb {
+  min-height: 28px;
+  text-align: left;
+  cursor: pointer;
+}
+.zk-refs-crumb:hover {
+  color: var(--zk-cyan);
+}
+/* Cartão, parte e nota: caixa clicável. */
+.zk-refs-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 5px 10px;
+  border: 1.5px solid var(--zk-line);
+  background: var(--zk-bg-inset);
+  color: var(--zk-text);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.zk-refs-card {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 14px;
+  border-color: var(--zk-line-strong);
+}
+.zk-refs-card-name {
+  color: var(--zk-amber);
+  font-size: calc(23px * var(--zk-read-scale, 1));
+  line-height: 1.15;
+}
+.zk-refs-part {
+  flex: 1;
+}
+.zk-refs-part[data-here] {
+  border-color: var(--zk-amber);
+  color: var(--zk-amber);
+}
+.zk-refs-more {
+  flex: none;
+  justify-content: center;
+  width: 40px;
+  padding: 0;
+  color: var(--zk-dim);
+}
+.zk-refs-mark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--zk-source);
+}
+.zk-refs-mark[data-full] {
+  background: var(--zk-source);
+}
+.zk-refs-from {
+  color: var(--zk-source);
+  font-size: calc(17px * var(--zk-read-scale, 1));
+}
+/* Linha da estante; as trilhas ficam por cima, sem vão entre linhas. */
+.zk-refs-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 4px 8px;
+  border: 1.5px solid transparent;
+  color: #a9cbd5;
+  text-align: left;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.zk-refs-row[data-root],
+.zk-refs-row[aria-current] {
+  color: var(--zk-text);
+}
+.zk-refs-row[aria-current],
+.zk-refs-card[aria-current] {
+  border-color: var(--zk-cyan);
+  background: #0a1f2c;
+}
+.zk-refs-row:hover,
+.zk-refs-item:hover {
+  border-color: var(--zk-cyan);
+  background: #0a1626;
+}
+.zk-refs-branch {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.zk-refs-branch > i {
+  position: absolute;
+  box-sizing: border-box;
+}
+/* Celular: uma coluna que rola inteira, alvos de 44 px. O que nasceu da referência vem
+   antes das partes, que podem ser dezenas. */
+.zk-refs-stack {
+  display: flex;
+  flex-direction: column;
+}
+.zk-refs-stack > * {
+  flex-shrink: 0;
+}
+[data-mobile] .zk-refs-main {
+  display: contents;
+}
+[data-mobile] .zk-refs-born {
+  order: 1;
+}
+[data-mobile] .zk-refs-parts {
+  flex: none;
+  order: 2;
+}
+[data-mobile] .zk-refs-study {
+  max-height: none;
+  padding: 12px;
+}
+[data-mobile] .zk-refs-cards {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+[data-mobile] .zk-refs-shelf,
+[data-mobile] .zk-refs-born {
+  overflow: visible;
+  padding: 12px;
+  border: 0;
+}
+[data-mobile] .zk-refs-head,
+[data-mobile] .zk-refs-parts {
+  overflow: visible;
+  padding: 12px;
+}
+[data-mobile] :is(.zk-refs-item, .zk-refs-row, .zk-refs-input, .zk-refs-crumb) {
+  min-height: 44px;
+}
+[data-mobile] .zk-refs-more {
+  width: 44px;
+}

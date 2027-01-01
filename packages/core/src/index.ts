@@ -38,3 +38,4 @@ export * from './services/IslandLayout';
 export * from './services/IslandGeometry';
 export * from './services/Timeline';
 export * from './services/PublicItems';
+export * from './services/Shelf';
