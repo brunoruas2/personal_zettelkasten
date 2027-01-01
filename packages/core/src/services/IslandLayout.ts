@@ -19,6 +19,8 @@ export interface City {
 const TRUNK_GAP = 56;
 /** Folga entre os raios de duas cidades. */
 export const CITY_GAP = 9;
+/** Vão entre cidades a partir do qual a terra se parte. Numa ilha saudável ele fica abaixo de 23. */
+export const JOIN_GAP = 30;
 /** Folga entre ilhas. */
 export const ISLAND_GAP = 42;
 
@@ -194,9 +196,62 @@ function birth(cities: City[], id: string, deg: number, parent: number, seed: nu
   relax(cities);
 }
 
+/**
+ * Ilha que se partiu quando as notas do meio saíram: o maior pedaço fica parado
+ * e os outros encostam nele inteiros. Devolve se algo andou.
+ */
+function joinPieces(cities: City[]): boolean {
+  const n = cities.length;
+  const R = cities.map((c) => cityRadius(c.deg));
+  const gap = (i: number, j: number) => hyp(cities[i].x - cities[j].x, cities[i].y - cities[j].y) - R[i] - R[j];
+  const piece = new Array<number>(n).fill(-1);
+  const pieces: number[][] = [];
+  for (let s = 0; s < n; s++) {
+    if (piece[s] >= 0) continue;
+    const group = [s];
+    piece[s] = pieces.length;
+    for (let q = 0; q < group.length; q++) {
+      for (let j = 0; j < n; j++) {
+        if (piece[j] >= 0 || gap(group[q], j) >= JOIN_GAP) continue;
+        piece[j] = pieces.length;
+        group.push(j);
+      }
+    }
+    pieces.push(group);
+  }
+  if (pieces.length < 2) return false;
+
+  const main = pieces.reduce((a, b) => (b.length > a.length ? b : a)).slice();
+  const rest = new Set(pieces.filter((p) => piece[p[0]] !== piece[main[0]]));
+  while (rest.size > 0) {
+    let best: { p: number[]; i: number; j: number; g: number } | null = null;
+    for (const p of rest) {
+      for (const j of p) {
+        for (const i of main) {
+          const g = gap(i, j);
+          if (!best || g < best.g) best = { p, i, j, g };
+        }
+      }
+    }
+    const { p, i, j, g } = best!;
+    const d = hyp(cities[i].x - cities[j].x, cities[i].y - cities[j].y);
+    const step = Math.max(0, g - CITY_GAP) / d;
+    const dx = (cities[i].x - cities[j].x) * step;
+    const dy = (cities[i].y - cities[j].y) * step;
+    for (const k of p) {
+      cities[k].x += dx;
+      cities[k].y += dy;
+    }
+    main.push(...p);
+    rest.delete(p);
+  }
+  relax(cities);
+  return true;
+}
+
 export interface Reconciled {
   cities: City[];
-  /** Precisa gravar (nasceu, sumiu ou mudou de tamanho). */
+  /** Precisa gravar (nasceu, sumiu, mudou de tamanho ou a ilha partida se juntou). */
   changed: boolean;
   /** Ids que nasceram agora. */
   born: string[];
@@ -209,13 +264,15 @@ export interface Reconciled {
  * Só relaxa quando nasce cidade ou alguma ganha conexão: uma sobreposição
  * residual não pode disparar gravação nova a cada abertura. `known` = o zettel
  * existe neste aparelho: cidade de zettel desconhecido pode só não ter chegado
- * ainda, e não conta como apagada.
+ * ainda, e não conta como apagada. `settled` = as notas já estão em dia com as
+ * ilhas: a cidade desconhecida foi mesmo apagada, e o buraco dela pode fechar.
  */
 export function reconcileIsland(
   island: Pick<AtlasIsland, 'key' | 'kind' | 'trunk' | 'children'>,
   degree: (id: string) => number,
   stored: MapIslandData | null,
   known: (id: string) => boolean = () => true,
+  settled = false,
 ): Reconciled {
   const seed = seedOf(island.key);
   const all = island.trunk.concat(island.children.map((c) => c.id));
@@ -241,7 +298,9 @@ export function reconcileIsland(
   const grew = old.filter((id) => degree(id) > stored.c[id][2]);
   const resized = old.some((id) => degree(id) !== stored.c[id][2]);
   const mine = new Set(old);
-  const removed = Object.keys(stored.c).some((id) => !mine.has(id) && known(id));
+  const gone = Object.keys(stored.c).filter((id) => !mine.has(id));
+  const removed = gone.some(known);
+  const joined = (settled || gone.every(known)) && joinPieces(cities);
   if (grew.length > 0 && born.length === 0) relax(cities);
   const parentOf = new Map(island.children.map((c) => [c.id, c.parent]));
   for (const id of born) {
@@ -251,7 +310,7 @@ export function reconcileIsland(
     at.set(id, cities.length);
     birth(cities, id, degree(id), anchor ?? 0, seed);
   }
-  return { cities, changed: born.length > 0 || removed || resized, born, grew };
+  return { cities, changed: born.length > 0 || removed || resized || joined, born, grew };
 }
 
 const round = (v: number) => Math.round(v * 10) / 10;
@@ -415,5 +474,45 @@ export function driftIslands(bodies: IslandBody[]): void {
       }
     }
     if (!hit) return;
+  }
+}
+
+/**
+ * Fecha o espaço que ilhas sumidas ou encolhidas deixaram: a maior fica parada e
+ * as outras, da mais próxima à mais distante, vão em linha reta até ela e param
+ * na folga da primeira que encontrarem. Chamar depois de `driftIslands`.
+ */
+export function gatherIslands(bodies: IslandBody[]): void {
+  if (bodies.length < 2) return;
+  const mids = bodies.map((b) => {
+    const [x, y] = middle(b);
+    return { b, x: x + b.x, y: y + b.y };
+  });
+  const big = mids.reduce((a, m) => (m.b.size > a.b.size ? m : a));
+  const far = (m: { x: number; y: number }) => hyp(m.x - big.x, m.y - big.y);
+  const placed = [big.b];
+  for (const m of mids.filter((k) => k !== big).sort((a, b) => far(a) - far(b))) {
+    const d = far(m);
+    if (d >= 1) {
+      const ux = (big.x - m.x) / d;
+      const uy = (big.y - m.y) / d;
+      // Quanto dá para andar até o primeiro círculo encostar na folga.
+      let walk = d;
+      for (const o of placed) {
+        for (const p of m.b.circles) {
+          for (const q of o.circles) {
+            const rx = p[0] + m.b.x - q[0] - o.x;
+            const ry = p[1] + m.b.y - q[1] - o.y;
+            const along = rx * ux + ry * uy;
+            if (along >= 0) continue;
+            const disc = along * along - (rx * rx + ry * ry - (p[2] + q[2] + ISLAND_GAP) ** 2);
+            if (disc > 0) walk = Math.min(walk, Math.max(0, -along - Math.sqrt(disc)));
+          }
+        }
+      }
+      m.b.x += ux * walk;
+      m.b.y += uy * walk;
+    }
+    placed.push(m.b);
   }
 }

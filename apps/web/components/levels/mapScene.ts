@@ -1,6 +1,7 @@
 import {
   cityRadius,
   driftIslands,
+  gatherIslands,
   islandBody,
   islandGeometry,
   islandRoads,
@@ -103,6 +104,7 @@ export function buildScene(cluster: ClusterView | undefined, links: Link[]): Sce
   const views = cluster?.islands ?? [];
   const bodies = views.map((v) => islandBody(v.cities, v.x, v.y, v.half));
   driftIslands(bodies);
+  gatherIslands(bodies);
 
   const ids: string[] = [];
   const isle: number[] = [];

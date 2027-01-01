@@ -143,6 +143,7 @@ export function useMapData(): MapData {
   const islandsReady = useIslandsStore((s) => s.ready);
   const islands = useIslandsStore((s) => s.islands);
   const remoteVersion = useIslandsStore((s) => s.remoteVersion);
+  const settled = useIslandsStore((s) => s.settled);
   const tab = useAtlasStore((s) => s.tab);
   const open = useLevelsStore((s) => s.level !== 'focus');
 
@@ -324,7 +325,7 @@ export function useMapData(): MapData {
           }
           let cities = storedCities(rec, i);
           if (orderOf(i) === 'fresh') {
-            const r = reconcileIsland(i, degree, rec, (id) => known.has(id));
+            const r = reconcileIsland(i, degree, rec, (id) => known.has(id), settled);
             if (r.changed) {
               saves.push({ id: i.key, data: toIslandData(r.cities, rec.x, rec.y) });
               note(i, citiesOf(rec), r);
@@ -376,7 +377,7 @@ export function useMapData(): MapData {
     };
     // `drafts` só silencia o aviso da ilha que já estava na tela; não refaz a conta.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, atlas, cited, open, tab, remoteVersion]);
+  }, [ready, atlas, cited, open, tab, remoteVersion, settled]);
 
   // --- visão para o desenho ---
   const { tabOf, colorOf, placeOf } = useMemo(() => {

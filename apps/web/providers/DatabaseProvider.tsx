@@ -19,7 +19,7 @@ import { deferIfDrawing } from '../lib/drawingFocus';
 import { dropAssignment, pullTypesAndAssignments, pushPendingTypes } from '../lib/typeSync';
 import { initTypesStore } from '../store/useTypesStore';
 import { pullIslands, pushPendingIslands } from '../lib/islandSync';
-import { initIslandsStore } from '../store/useIslandsStore';
+import { initIslandsStore, markIslandsSettled } from '../store/useIslandsStore';
 
 // Pull zettels from server + sync links table from server.
 async function pullAll(): Promise<void> {
@@ -75,6 +75,7 @@ function runRealtimeCycle(events: RealtimeEvent[], loadAll: () => Promise<void>)
     const before = titleOf(useZettelStore.getState().zettels);
     await pullAll();
     await loadAll();
+    markIslandsSettled();
 
     const zettelEvents = events.filter((e) => e.kind === 'zettel');
     const upserted = [...new Set(zettelEvents.filter((e) => e.op === 'upsert').flatMap((e) => e.ids ?? []))];
@@ -186,6 +187,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
 
         // 5. Refresh in-memory state with merged data
         await loadAll();
+        markIslandsSettled();
         void prefetchImages();
         void downloadBodies().catch(() => {});
 
@@ -194,6 +196,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
           try {
             await pullAll();
             await loadAll();
+            markIslandsSettled();
             void prefetchImages();
             void downloadBodies().catch(() => {});
           } catch {
@@ -252,6 +255,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         pullAll()
           .then(async () => {
             await loadAll();
+            markIslandsSettled();
             void prefetchImages();
             void downloadBodies().catch(() => {});
           })

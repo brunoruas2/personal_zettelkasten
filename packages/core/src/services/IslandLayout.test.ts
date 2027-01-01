@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { MapIslandData } from '../models/MapIsland';
 import type { AtlasIsland } from './AtlasModel';
 import { islandGeometry, islandRoads } from './IslandGeometry';
 import {
@@ -6,6 +7,8 @@ import {
   cityRadius,
   driftIslands,
   findHome,
+  gatherIslands,
+  ISLAND_GAP,
   islandBody,
   islandDiff,
   reconcileIsland,
@@ -75,6 +78,56 @@ describe('reconcileIsland', () => {
     for (const c of r.cities) expect([c.x, c.y]).toEqual(data.c[c.id].slice(0, 2));
   });
 
+  describe('ilha partida', () => {
+    /** Fila de cidades encostadas; `xs` diz quais ficaram. */
+    const row = (xs: number[]): MapIslandData => ({
+      v: 1,
+      x: 0,
+      y: 0,
+      c: Object.fromEntries(xs.map((k) => [`n${k}`, [k * 70, k % 2 ? 6 : 0, 2] as [number, number, number]])),
+    });
+    const isleOf = (xs: number[]) => ({ ...make(0), trunk: xs.map((k) => `n${k}`) });
+    const full = Array.from({ length: 16 }, (_, k) => k);
+    const shape = (cities: City[], ids: number[]) =>
+      ids.map((k) => {
+        const a = cities.find((c) => c.id === `n${ids[0]}`)!;
+        const b = cities.find((c) => c.id === `n${k}`)!;
+        return [Math.round(b.x - a.x), Math.round(b.y - a.y)];
+      });
+
+    it.each([
+      ['dois pedaços', [[0, 1, 2, 3, 4, 5], [12, 13, 14]]],
+      ['três pedaços', [[0, 1], [5, 6, 7, 8], [13, 14, 15]]],
+    ])('%s se juntam sem mudar de forma, uma vez só', (_, groups) => {
+      const left = groups.flat();
+      const before = citiesOf(row(left));
+      const r = reconcileIsland(isleOf(left), () => 2, row(full));
+      expect(r.changed).toBe(true);
+      expect(r.born).toEqual([]);
+      const xs = r.cities.map((c) => c.x).sort((a, b) => a - b);
+      xs.slice(1).forEach((x, i) => expect(x - xs[i]).toBeLessThan(80));
+      for (const g of groups) expect(shape(r.cities, g)).toEqual(shape(before, g));
+      const main = groups.reduce((a, b) => (b.length > a.length ? b : a));
+      const at = (list: City[]) => list.find((c) => c.id === `n${main[0]}`)!;
+      expect([at(r.cities).x, at(r.cities).y]).toEqual([at(before).x, at(before).y]);
+      expect(worstOverlap(r.cities)).toBeLessThan(0.5);
+      const again = reconcileIsland(isleOf(left), () => 2, toIslandData(r.cities, 0, 0));
+      expect(again.changed).toBe(false);
+    });
+
+    it('já gravada partida também se junta', () => {
+      const left = [0, 1, 2, 9, 10];
+      expect(reconcileIsland(isleOf(left), () => 2, row(left)).changed).toBe(true);
+    });
+
+    it('espera as notas que ainda não chegaram', () => {
+      const left = [0, 1, 2, 9, 10];
+      const known = (id: string) => left.includes(Number(id.slice(1)));
+      expect(reconcileIsland(isleOf(left), () => 2, row(full), known).changed).toBe(false);
+      expect(reconcileIsland(isleOf(left), () => 2, row(full), known, true).changed).toBe(true);
+    });
+  });
+
   it('150 filhos em três cidades não se atropelam', () => {
     const isle = make(7);
     let data = toIslandData(reconcileIsland(isle, () => 2, null).cities, 0, 0);
@@ -122,6 +175,48 @@ describe('geometria e arquipélago', () => {
       }),
     );
     expect(closest).toBeGreaterThan(38);
+  });
+});
+
+describe('gatherIslands', () => {
+  const spread = (n: number, step: number): IslandBody[] =>
+    Array.from({ length: n }, (_, k) => {
+      const { cities } = reconcileIsland(make(6 + (k % 5) * 3, 'family', `i:g${k}`), () => 2, null);
+      return islandBody(cities, Math.cos(k * 2.4) * step * k, Math.sin(k * 2.4) * step * k);
+    });
+  const gapOf = (a: IslandBody, b: IslandBody) => {
+    let m = Infinity;
+    for (const p of a.circles)
+      for (const q of b.circles) m = Math.min(m, Math.hypot(p[0] + a.x - q[0] - b.x, p[1] + a.y - q[1] - b.y) - p[2] - q[2]);
+    return m;
+  };
+
+  it('ilhas distantes encostam na folga, sem se tocar, sempre do mesmo jeito', () => {
+    const a = spread(8, 900);
+    const b = spread(8, 900);
+    const big = a.reduce((x, y) => (y.size > x.size ? y : x));
+    const home = [big.x, big.y];
+    gatherIslands(a);
+    gatherIslands(b);
+    expect(a).toEqual(b);
+    expect([big.x, big.y]).toEqual(home);
+    for (const x of a) {
+      const near = Math.min(...a.filter((y) => y !== x).map((y) => gapOf(x, y)));
+      expect(near).toBeGreaterThan(ISLAND_GAP - 0.01);
+      expect(near).toBeLessThan(ISLAND_GAP + 0.01);
+    }
+  });
+
+  it('quem já está na folga não anda; uma ou nenhuma ilha não quebra', () => {
+    const a = spread(2, 900);
+    gatherIslands(a);
+    const at = a.map((b) => [b.x, b.y]);
+    gatherIslands(a);
+    a.forEach((b, i) => expect(Math.hypot(b.x - at[i][0], b.y - at[i][1])).toBeLessThan(0.01));
+    gatherIslands([]);
+    const one = spread(1, 0);
+    gatherIslands(one);
+    expect([one[0].x, one[0].y]).toEqual([0, 0]);
   });
 });
 
