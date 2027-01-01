@@ -5,6 +5,7 @@ import { PdfButton } from './PdfButton';
 import { PublicLinkButton, PublicLinkDialog, usePublicLink } from './PublicLink';
 import { TwoColumnsButton } from './TwoColumnsButton';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { trailStep } from '@zettelkasten/core';
 import { useLevelsStore } from '../../store/useLevelsStore';
 import { useZettelStore } from '../../store/useZettelStore';
 import { useLinkIndex } from '../../hooks/useLinkIndex';
@@ -31,10 +32,8 @@ export function FocusScreen() {
   const publicLink = usePublicLink(focusId);
   const [publicOpen, setPublicOpen] = useState(false);
 
-  const trail = useLevelsStore((s) => s.trail);
+  const canBack = useLevelsStore((s) => trailStep(s, -1) !== null);
   const linkCount = useMemo(() => (focusId ? index.neighbors(focusId).length : 0), [index, focusId]);
-  // O foco atual é sempre o último da trilha; o anterior é para onde "Voltar" vai.
-  const prevId = trail.length > 1 ? trail[trail.length - 2] : null;
 
   // Folha de papel (desktop): não há "Concluir", então o zettel novo deixado
   // vazio é descartado quando o foco troca. As actions gravam antes de trocar,
@@ -73,7 +72,7 @@ export function FocusScreen() {
         onStopEdit={stopEdit}
         onFinished={({ empty }) => void discardIfEmpty(focusId, empty)}
         onOpenLink={(id) => void actions.focus(id)}
-        onBack={prevId ? () => void actions.focus(prevId) : undefined}
+        onBack={canBack ? () => void actions.step(-1) : undefined}
         linkCount={linkCount}
         compact={isMobile}
         className="min-h-0 flex-1"

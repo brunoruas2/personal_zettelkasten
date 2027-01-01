@@ -1,6 +1,6 @@
 'use client';
 
-import { splitCapture } from '@zettelkasten/core';
+import { splitCapture, trailFallback } from '@zettelkasten/core';
 import { api } from '../../lib/api';
 import { useZettelStore } from '../../store/useZettelStore';
 import { useLevelsStore } from '../../store/useLevelsStore';
@@ -66,7 +66,7 @@ export async function discardIfEmpty(id: string, empty: boolean): Promise<void> 
   const { links, deleteZettel } = useZettelStore.getState();
   if (links.some((l) => l.targetId === id && l.sourceId !== id)) return;
   const lv = useLevelsStore.getState();
-  const prev = [...lv.trail].reverse().find((x) => x !== id);
+  const prev = trailFallback(lv, id);
   if (lv.focusId === id && prev) lv.setFocus(prev);
   await deleteZettel(id);
 }

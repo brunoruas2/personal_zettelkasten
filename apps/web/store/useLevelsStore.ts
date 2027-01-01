@@ -9,7 +9,9 @@ import {
   initialLevels,
   pruneMissing,
   startEditing,
+  stepTrail,
   stopEditing,
+  trailStep,
   type EditingIn,
   type Level,
   type LevelsState,
@@ -27,6 +29,8 @@ import { useRefsStore } from './useRefsStore';
 interface LevelsActions {
   /** Define o foco, carrega os links dele na Mesa e volta ao nível Foco. */
   setFocus: (id: string) => void;
+  /** Volta (-1) ou avança (1) no histórico do Foco. */
+  step: (delta: -1 | 1) => void;
   consult: (id: string) => void;
   dismiss: (id: string) => void;
   go: (level: Level) => void;
@@ -70,6 +74,13 @@ export const useLevelsStore = create<LevelsState & LevelsActions>((set, get) => 
     set(focusOn(get(), id, links, isVisibleFn()));
     useRefsStore.getState().close();
   },
+  step: (delta) => {
+    const at = trailStep(get(), delta);
+    if (at === null) return;
+    pushRecent(get().trail[at]);
+    set(stepTrail(get(), delta, useZettelStore.getState().links, isVisibleFn()));
+    useRefsStore.getState().close();
+  },
   consult: (id) => set(consult(get(), id)),
   dismiss: (id) => set(dismiss(get(), id)),
   go: (level) => {
@@ -87,6 +98,6 @@ export const useLevelsStore = create<LevelsState & LevelsActions>((set, get) => 
 
 /** Foto só do estado (sem as ações), para as funções puras do core. */
 export function levelsSnapshot(): LevelsState {
-  const { level, focusId, consulted, activeId, editing, trail } = useLevelsStore.getState();
-  return { level, focusId, consulted, activeId, editing, trail };
+  const { level, focusId, consulted, activeId, editing, trail, trailAt } = useLevelsStore.getState();
+  return { level, focusId, consulted, activeId, editing, trail, trailAt };
 }

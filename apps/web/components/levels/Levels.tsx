@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Level } from '@zettelkasten/core';
+import { trailStep, type Level } from '@zettelkasten/core';
 import { useLevelsStore } from '../../store/useLevelsStore';
 import { useZettelStore } from '../../store/useZettelStore';
 import { useDeleteRequestStore } from '../../store/useDeleteRequestStore';
@@ -93,7 +93,8 @@ function LevelsInner() {
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const focusId = useLevelsStore((s) => s.focusId);
-  const trailPrevId = useLevelsStore((s) => (s.trail.length > 1 ? s.trail[s.trail.length - 2] : null));
+  const canBack = useLevelsStore((s) => trailStep(s, -1) !== null);
+  const canForward = useLevelsStore((s) => trailStep(s, 1) !== null);
   const zettels = useZettelStore((s) => s.zettels);
   const deleteId = useDeleteRequestStore((s) => s.id);
   const clearDelete = useDeleteRequestStore((s) => s.clear);
@@ -137,7 +138,7 @@ function LevelsInner() {
 
   const overlayOpen = !!search || !!modal || capture || palette || !!deleteMeta || !!exportId;
 
-  // Atalhos globais: Alt+B busca, Ctrl/⌘+K paleta, Alt+, configurações, Alt+Z zettel anterior, Alt+1/2/3 níveis, Alt+4 referências.
+  // Atalhos globais: Alt+B busca, Ctrl/⌘+K paleta, Alt+, configurações, Alt+Z / Alt+Shift+Z volta e avança no histórico do Foco, Alt+1/2/3 níveis, Alt+4 referências.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
@@ -157,16 +158,16 @@ function LevelsInner() {
       } else if (e.altKey && e.code === 'Digit4' && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
         e.preventDefault();
         if (!overlayOpen && !e.repeat && !useRefsStore.getState().open) void actions.toggleRefs();
-      } else if (e.altKey && e.code === 'KeyZ' && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.repeat) {
+      } else if (e.altKey && e.code === 'KeyZ' && !e.ctrlKey && !e.metaKey && !e.repeat) {
         const lv = useLevelsStore.getState();
         if (overlayOpen || useRefsStore.getState().open || lv.level !== 'focus' || lv.editing) return;
         // Folha de papel: com o cursor no editor ou num campo, Alt+Z é do texto.
         const t = e.target as HTMLElement | null;
         if (t?.closest?.('input, textarea, select, [contenteditable="true"], .ProseMirror')) return;
-        const prevId = lv.trail.length > 1 ? lv.trail[lv.trail.length - 2] : null;
-        if (!prevId) return;
+        const delta = e.shiftKey ? 1 : -1;
+        if (trailStep(lv, delta) === null) return;
         e.preventDefault();
-        void actions.focus(prevId);
+        void actions.step(delta);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -183,7 +184,8 @@ function LevelsInner() {
     })),
     { id: 'capture', label: 'Captura rápida', run: () => setCapture(true) },
     { id: 'search', label: 'Buscar', keys: 'Alt+B', run: () => setSearch({}) },
-    ...(trailPrevId ? [{ id: 'prev', label: 'Voltar ao zettel anterior', keys: 'Alt+Z', run: () => void actions.focus(trailPrevId) }] : []),
+    ...(canBack ? [{ id: 'prev', label: 'Voltar ao zettel anterior', keys: 'Alt+Z', run: () => void actions.step(-1) }] : []),
+    ...(canForward ? [{ id: 'next', label: 'Avançar ao zettel seguinte', keys: 'Alt+Shift+Z', run: () => void actions.step(1) }] : []),
     { id: 'lv-focus', label: 'Ir para o Foco', keys: 'Alt+1', run: () => void actions.go('focus') },
     { id: 'lv-memory', label: 'Ir para a Mesa', keys: 'Alt+2', run: () => void actions.go('memory') },
     { id: 'lv-map', label: 'Ir para o Mapa', keys: 'Alt+3', run: () => void actions.go('map') },

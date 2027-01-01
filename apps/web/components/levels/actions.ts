@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import type { Level } from '@zettelkasten/core';
+import { trailFallback, type Level } from '@zettelkasten/core';
 import { useLevelsStore } from '../../store/useLevelsStore';
 import { useZettelStore } from '../../store/useZettelStore';
 import { useDeleteRequestStore } from '../../store/useDeleteRequestStore';
@@ -21,6 +21,11 @@ export function useLevelActions() {
       focus: async (id: string) => {
         await flushActiveEdit();
         st().setFocus(id);
+      },
+      /** Volta (-1) ou avança (1) no histórico do Foco. */
+      step: async (delta: -1 | 1) => {
+        await flushActiveEdit();
+        st().step(delta);
       },
       /** Consulta sem mudar o foco (Mesa e Mapa). */
       consult: async (id: string) => {
@@ -66,14 +71,14 @@ export function useLevelActions() {
 }
 
 /**
- * Apaga o zettel e ajusta os níveis: o foco apagado passa ao anterior da
- * trilha; o de Mesa sai das consultas. O resto (ids órfãos) o
+ * Apaga o zettel e ajusta os níveis: o foco apagado passa ao anterior do
+ * histórico; o de Mesa sai das consultas. O resto (ids órfãos) o
  * `useLevelsSync` poda quando o índice muda.
  */
 export async function deleteFromLevels(id: string): Promise<void> {
   const lv = useLevelsStore.getState();
   if (lv.focusId === id) {
-    const prev = [...lv.trail].reverse().find((x) => x !== id);
+    const prev = trailFallback(lv, id);
     if (prev) lv.setFocus(prev);
   }
   lv.dismiss(id);

@@ -11,7 +11,10 @@ import {
   linksOfFocus,
   pruneMissing,
   startEditing,
+  stepTrail,
   stopEditing,
+  trailFallback,
+  trailStep,
 } from './Levels';
 
 const L = (sourceId: string, targetId: string) => ({ sourceId, targetId });
@@ -43,11 +46,13 @@ describe('focusOn', () => {
     expect(focusOn(initialLevels, 'a', links).consulted).toHaveLength(CONSULTED_MAX);
   });
 
-  it('a trilha não repete e respeita o teto', () => {
+  it('o histórico respeita o teto e não anota a nota que já está em foco', () => {
     let s = initialLevels;
-    for (const id of ['a', 'b', 'c', 'd', 'e', 'c']) s = focusOn(s, id, []);
-    expect(s.trail).toEqual(['b', 'd', 'e', 'c']);
+    for (let i = 0; i < TRAIL_MAX + 3; i++) s = focusOn(s, `n${i}`, []);
     expect(s.trail).toHaveLength(TRAIL_MAX);
+    expect(s.trail[0]).toBe('n3');
+    expect(s.trailAt).toBe(TRAIL_MAX - 1);
+    expect(focusOn(s, s.focusId!, []).trail).toEqual(s.trail);
   });
 
   it('sem links, nenhum ativo', () => {
@@ -133,6 +138,60 @@ describe('backStep', () => {
     expect(r.exit).toBe(false);
     r = backStep(r.state);
     expect(r.exit).toBe(true);
+  });
+});
+
+describe('histórico do Foco', () => {
+  const visit = (...ids: string[]) => ids.reduce((s, id) => focusOn(s, id, []), initialLevels);
+  const walk = (s: typeof initialLevels, ...deltas: (-1 | 1)[]) => {
+    const seen: (string | null)[] = [];
+    for (const d of deltas) {
+      s = stepTrail(s, d, []);
+      seen.push(s.focusId);
+    }
+    return { s, seen };
+  };
+
+  it('volta e avança vários passos, parando nas pontas', () => {
+    expect(walk(visit('a', 'b', 'c', 'd'), -1, -1, -1, -1, 1, 1, 1, 1).seen).toEqual(['c', 'b', 'a', 'a', 'b', 'c', 'd', 'd']);
+  });
+
+  it('recarrega os links e encerra a edição', () => {
+    const s = stepTrail(startEditing(visit('a', 'b'), 'focus'), -1, [L('a', 'x')]);
+    expect(s).toMatchObject({ focusId: 'a', consulted: ['x'], editing: null, level: 'focus' });
+  });
+
+  it('abrir outra nota depois de voltar descarta o que estava à frente', () => {
+    const s = focusOn(walk(visit('a', 'b', 'c'), -1, -1).s, 'd', []);
+    expect(s.trail).toEqual(['a', 'd']);
+    expect(trailStep(s, 1)).toBeNull();
+  });
+
+  it('a mesma nota pode aparecer duas vezes', () => {
+    expect(walk(visit('a', 'b', 'a'), -1, -1).seen).toEqual(['b', 'a']);
+  });
+
+  it('poda no meio mantém a posição e junta vizinhas iguais', () => {
+    const s = walk(visit('a', 'b', 'a', 'c'), -1).s;
+    const p = pruneMissing(s, (id) => id !== 'b');
+    expect(p).toMatchObject({ focusId: 'a', trail: ['a', 'c'], trailAt: 0 });
+  });
+
+  it('poda do começo não perde a posição', () => {
+    expect(pruneMissing(visit('x', 'a'), (id) => id !== 'x')).toMatchObject({ trail: ['a'], trailAt: 0 });
+  });
+
+  it('foco apagado em outro aparelho: voltar cai no passo anterior a ele', () => {
+    const p = pruneMissing(visit('a', 'b', 'c'), (id) => id !== 'c');
+    expect(p.focusId).toBeNull();
+    expect(stepTrail(p, -1, []).focusId).toBe('b');
+  });
+
+  it('ao apagar, vai para trás; sem nada atrás, para a frente', () => {
+    const s = visit('a', 'b', 'c');
+    expect(trailFallback(s, 'c')).toBe('b');
+    expect(trailFallback(walk(s, -1, -1).s, 'a')).toBe('b');
+    expect(trailFallback(visit('a'), 'a')).toBeUndefined();
   });
 });
 
