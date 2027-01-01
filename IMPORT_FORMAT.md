@@ -99,6 +99,7 @@ Sintaxe reconhecida no `body`:
 | `[[Efeito Zeigarnik]]` | Link para o zettel cujo título é exatamente `Efeito Zeigarnik` |
 | `[[Efeito Zeigarnik\|esse efeito]]` | Mesmo link, exibido como `esse efeito` |
 | `[[^Psicologia cognitiva]]` | Link do tipo `parent-ref` — marca o alvo como nota-pai no mapa |
+| `[[@SICP 1.1\|SICP 1.1.3]]` | Link do tipo `source-ref` — marca o alvo como fonte (livro, capítulo, artigo); navega, mas fica fora do mapa |
 
 A resolução é **por título, com correspondência exata**. Um `[[título]]` que não bate com
 nenhum zettel é simplesmente descartado (sem erro). Por isso: importe tudo de uma vez, ou
@@ -147,7 +148,7 @@ Um vault do Obsidian já é quase compatível: os `[[wiki links]]` têm a mesma 
 - **Timestamps** = `mtime`/`ctime` do arquivo × 1000.
 - Links de heading e de bloco (`[[Nota#Seção]]`, `[[Nota^bloco]]`) **não** são suportados —
   reduza para `[[Nota]]`. Atenção: `[[^Nota]]` (circunflexo no início) tem outro significado
-  aqui, é o link de nota-pai.
+  aqui, é o link de nota-pai, e `[[@Nota]]` (arroba no início) é o link de fonte.
 - Embeds (`![[Nota]]`) não são suportados; converta para link normal ou inline o conteúdo.
 - Anexos binários (imagens em `attachments/`) não entram pelo import JSON. Para trazê-los,
   monte um pacote `.zip` (veja [Imagens](#imagens)) ou cole as imagens no editor depois de

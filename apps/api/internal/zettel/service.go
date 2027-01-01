@@ -356,7 +356,7 @@ func (s *Service) SetTags(ctx context.Context, userID, id string, add, remove []
 	})
 }
 
-// Rename troca o título e reescreve [[antigo]], [[^antigo]] e [[antigo|rótulo]]
+// Rename troca o título e reescreve [[antigo]], [[^antigo]], [[@antigo]] e [[antigo|rótulo]]
 // (sem caixa) em todos os zettels vivos, numa transação. Devolve o zettel e os
 // ids reescritos. Título de outro zettel vivo = ErrConflict.
 func (s *Service) Rename(ctx context.Context, userID, id, newTitle string) (*models.Zettel, []string, error) {
@@ -364,8 +364,8 @@ func (s *Service) Rename(ctx context.Context, userID, id, newTitle string) (*mod
 	if newTitle == "" {
 		return nil, nil, invalid("título vazio")
 	}
-	if strings.ContainsAny(newTitle, "[]|") || strings.HasPrefix(newTitle, "^") {
-		return nil, nil, invalid("o título não pode ter [, ], | nem começar com ^")
+	if strings.ContainsAny(newTitle, "[]|") || strings.HasPrefix(newTitle, "^") || strings.HasPrefix(newTitle, "@") {
+		return nil, nil, invalid("o título não pode ter [, ], | nem começar com ^ ou @")
 	}
 	z, err := s.Get(userID, id)
 	if err != nil {
@@ -388,7 +388,7 @@ func (s *Service) Rename(ctx context.Context, userID, id, newTitle string) (*mod
 		if err != nil {
 			return nil, nil, err
 		}
-		re := regexp.MustCompile(`(?i)\[\[(\^?)` + regexp.QuoteMeta(old) + `(\|[^\]]*)?\]\]`)
+		re := regexp.MustCompile(`(?i)\[\[([\^@]?)` + regexp.QuoteMeta(old) + `(\|[^\]]*)?\]\]`)
 		for _, c := range candidates {
 			body := re.ReplaceAllStringFunc(c.Body, func(m string) string {
 				sub := re.FindStringSubmatch(m)
@@ -469,19 +469,7 @@ func (s *Service) syncRefs(userID, id, body string) {
 
 // syncLinks resolve títulos de [[wiki links]] para IDs e atualiza a tabela links.
 func (s *Service) syncLinks(userID, sourceID, body string) {
-	var links []models.Link
-	for _, p := range parseLinkTitles(body) {
-		z, err := s.repo.FindByTitle(userID, p.title)
-		if err != nil || z == nil {
-			continue
-		}
-		l := models.Link{SourceID: sourceID, TargetID: z.ID}
-		if p.isParentRef {
-			l.Type = "parent-ref"
-		}
-		links = append(links, l)
-	}
-	_ = s.repo.UpsertLinks(sourceID, links)
+	_ = s.repo.SyncLinks(userID, sourceID, body)
 }
 
 // relinkPending recalcula os links de quem já citava `title` (exato, como o
@@ -490,7 +478,7 @@ func (s *Service) relinkPending(userID, title, exceptID string) {
 	if strings.TrimSpace(title) == "" {
 		return
 	}
-	cands, err := s.repo.BodiesContaining(userID, "[["+title, "[[^"+title)
+	cands, err := s.repo.BodiesContaining(userID, "[["+title, "[[^"+title, "[[@"+title)
 	if err != nil {
 		return
 	}

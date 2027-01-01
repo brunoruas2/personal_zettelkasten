@@ -171,3 +171,24 @@ describe('findCiting', () => {
     expect(await ctl.findCiting('')).toEqual([]);
   });
 });
+
+describe('link de fonte', () => {
+  it('conhecimento vence fonte, em qualquer ordem', async () => {
+    const { repo, ctl } = setup();
+    const saved: (string | undefined)[][] = [];
+    repo.upsertLinks = async (_id, links) => void saved.push(links.map((l) => l.type));
+    await ctl.create({ title: 'Livro', body: '', tags: [] });
+    for (const body of ['[[@Livro]]', '[[@Livro]] [[Livro]]', '[[Livro]] [[@Livro]]', '[[@Livro]] [[^Livro]]']) {
+      await ctl.create({ title: body, body, tags: [] });
+    }
+    expect(saved.slice(1)).toEqual([['source-ref'], [undefined], [undefined], ['parent-ref']]);
+  });
+
+  it('renomear e apagar enxergam [[@título]]', async () => {
+    const { repo, ctl } = setup();
+    const a = await ctl.create({ title: 'a', body: 'de [[@Velho|p. 3]]', tags: [] });
+    expect((await ctl.findCiting('Velho')).map((h) => h.id)).toEqual([a.id]);
+    await ctl.rewriteLinks('Velho', 'Novo', 'nenhum');
+    expect(await repo.getBody(a.id)).toBe('de [[@Novo|p. 3]]');
+  });
+});

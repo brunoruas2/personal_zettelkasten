@@ -1,8 +1,10 @@
 'use client';
 
 import { createContext, useCallback, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react';
-import { seedBodyWithParent } from '@zettelkasten/core';
+import { seedBodyWithParent, type LinkType } from '@zettelkasten/core';
 import { useZettelStore } from '../../store/useZettelStore';
+import { ensureReferenceType } from '../../lib/references';
+import { assign } from '../../lib/typeSync';
 import { useMapData, type MapData } from './useMapData';
 
 /** Cor padrão de janela de zettel sem ilha (ciano do tema). */
@@ -24,8 +26,8 @@ export interface LevelsEnv {
   isMobile: boolean;
   /** Celular em paisagem curta (`isMobile` + `orientation: landscape` + `max-height: 500px`). */
   isLandscape: boolean;
-  /** `[[novo]]` no editor: cria o zettel; a posição sai do posicionamento automático. */
-  createLinked: (title: string, parentTitle?: string) => Promise<void>;
+  /** `[[novo]]` no editor: cria o zettel citado. `[[@novo]]` nasce Referência e sem pai. */
+  createLinked: (title: string, parentTitle?: string, type?: LinkType) => Promise<void>;
 }
 
 const Ctx = createContext<LevelsEnv | null>(null);
@@ -94,7 +96,18 @@ export function LevelsEnvProvider({ children }: { children: ReactNode }) {
   const resolveTitle = useCallback((title: string) => idByTitle.get(title.trim().toLowerCase()), [idByTitle]);
 
   const createLinked = useCallback(
-    async (title: string, parentTitle?: string) => {
+    async (title: string, parentTitle?: string, type?: LinkType) => {
+      if (type === 'source-ref') {
+        const z = await createZettel({ title, body: '', tags: [] });
+        try {
+          const res = await assign(z.id, await ensureReferenceType());
+          if (!res.ok) throw new Error(res.error);
+        } catch (err) {
+          // O zettel e o link valem; só faltou o tipo, que dá para atribuir à mão.
+          console.error('[referência]', err);
+        }
+        return;
+      }
       await createZettel({ title, body: seedBodyWithParent(parentTitle), tags: [] });
     },
     [createZettel],

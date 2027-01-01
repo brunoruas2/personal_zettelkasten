@@ -352,3 +352,30 @@ func TestDrawingsWriteAndRead(t *testing.T) {
 		t.Fatalf("read_drawing: %s", text)
 	}
 }
+
+func TestReadZettelMarksSourceLinks(t *testing.T) {
+	e := newEnv(t, nil)
+	for _, title := range []string{"Livro", "Outro", "Pai"} {
+		e.mk(t, title, "")
+	}
+	id := e.mk(t, "Átomo", "[[^Pai]] [[Outro]] [[@Livro|p. 3]]")
+	cs := e.connect(t, e.keyA)
+	for _, tool := range []string{"read_zettel", "get_links"} {
+		res, text := call(t, cs, tool, map[string]any{"id": id})
+		if res.IsError || !strings.Contains(text, "«Livro» (fonte)") || !strings.Contains(text, "«Pai» (pai)") {
+			t.Fatalf("%s: %s", tool, text)
+		}
+		var z struct {
+			LinksTo []struct {
+				Title          string
+				Parent, Source bool
+			} `json:"links_to"`
+		}
+		structured(t, res, &z)
+		for _, l := range z.LinksTo {
+			if l.Source != (l.Title == "Livro") || l.Parent != (l.Title == "Pai") {
+				t.Fatalf("%s: %+v", tool, l)
+			}
+		}
+	}
+}

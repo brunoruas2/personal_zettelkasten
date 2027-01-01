@@ -116,6 +116,7 @@ describe('trailLinkedIds / trailProgress', () => {
     { sourceId: 'T', targetId: 'z3' },
     { sourceId: 'T', targetId: 'z5' },
     { sourceId: 'T', targetId: 'P', type: 'parent-ref' as const },
+    { sourceId: 'T', targetId: 'Livro', type: 'source-ref' as const },
     { sourceId: 'T', targetId: 'z1' },
     { sourceId: 'T', targetId: 'T' },
     { sourceId: 'OUTRA', targetId: 'z2' },

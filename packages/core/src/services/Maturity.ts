@@ -103,14 +103,15 @@ export function summarizeLevels(
 
 /**
  * Ids que uma trilha cita: links de saída comuns, sem o link de pai
- * (`parent-ref`, que aponta para o pai da própria trilha), sem duplicata. É a
+ * (`parent-ref`, que aponta para o pai da própria trilha) nem o de fonte
+ * (`source-ref`), sem duplicata. É a
  * mesma regra da tool `trail_progress` do MCP.
  */
 export function trailLinkedIds(links: ReadonlyArray<Link>, trailId: string): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
   for (const l of links) {
-    if (l.sourceId !== trailId || l.targetId === trailId || l.type === 'parent-ref') continue;
+    if (l.sourceId !== trailId || l.targetId === trailId || l.type) continue;
     if (seen.has(l.targetId)) continue;
     seen.add(l.targetId);
     out.push(l.targetId);

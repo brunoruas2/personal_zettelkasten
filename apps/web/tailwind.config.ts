@@ -35,6 +35,7 @@ const config: Config = {
           pink: '#ff4de0',
           amber: '#ffb000',
           green: '#39ff88',
+          source: '#9cc4d1',
         },
         brand: 'rgb(var(--color-brand) / <alpha-value>)',
         'brand-light': 'rgb(var(--color-brand-light) / <alpha-value>)',

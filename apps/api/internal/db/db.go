@@ -80,7 +80,7 @@ func evolve(db *sql.DB) error {
 		}
 	}
 
-	// Add type to links (nullable — NULL means plain/child link, 'parent-ref' means [[^Title]])
+	// Add type to links (nullable — NULL means plain/child link, 'parent-ref' means [[^Title]], 'source-ref' means [[@Title]])
 	var hasLinkType int
 	if err := db.QueryRow(
 		`SELECT COUNT(*) FROM pragma_table_info('links') WHERE name='type'`,

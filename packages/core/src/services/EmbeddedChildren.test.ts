@@ -106,3 +106,7 @@ describe('extractPlainWikiTitles', () => {
     expect(extractPlainWikiTitles('[[A]] [[A]]')).toEqual(['A', 'A']);
   });
 });
+
+it('fonte não é filho', () => {
+  expect(extractPlainWikiTitles('[[A]] [[^B]] [[@C]]')).toEqual(['A']);
+});

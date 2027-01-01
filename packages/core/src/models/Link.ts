@@ -1,7 +1,11 @@
+/** `parent-ref` = `[[^alvo]]` (o alvo é o pai); `source-ref` = `[[@alvo]]` (o alvo é a fonte). */
+export type LinkType = 'parent-ref' | 'source-ref';
+
 export interface Link {
   sourceId: string;
   targetId: string;
-  type?: 'parent-ref';
+  /** Ausente = link comum de conhecimento. */
+  type?: LinkType;
 }
 
 export interface GraphNode {

@@ -55,7 +55,7 @@ func (t *tools) register(s *sdk.Server) {
 	}, t.recent)
 	sdk.AddTool(s, &sdk.Tool{
 		Name:        "create_zettel",
-		Description: "Cria um zettel. Título curto e único (uma ideia por zettel); corpo em Markdown, com [[título]] para ligar a outros zettels e [[^título]] para o pai; tags em kebab-case. Com type (slug ou id; ver list_types) o zettel nasce atribuído ao tipo e, sem body, com o template dele; nunca preencha uma seção protegida nem um nível reservado ao usuário. Se já existir um zettel com o mesmo título, nada é criado e o id do existente é devolvido.",
+		Description: "Cria um zettel. Título curto e único (uma ideia por zettel); corpo em Markdown, com [[título]] para ligar a outros zettels, [[^título]] para o pai e [[@título|ponto exato]] para a fonte (livro, capítulo); tags em kebab-case. Com type (slug ou id; ver list_types) o zettel nasce atribuído ao tipo e, sem body, com o template dele; nunca preencha uma seção protegida nem um nível reservado ao usuário. Se já existir um zettel com o mesmo título, nada é criado e o id do existente é devolvido.",
 		Annotations: writes("Criar zettel", false, false),
 	}, t.create)
 	sdk.AddTool(s, &sdk.Tool{
@@ -70,7 +70,7 @@ func (t *tools) register(s *sdk.Server) {
 	}, t.setTags)
 	sdk.AddTool(s, &sdk.Tool{
 		Name:        "rename_zettel",
-		Description: "Troca o título de um zettel e reescreve [[título]], [[^título]] e [[título|rótulo]] em toda a base, para os links continuarem valendo. Falha se outro zettel já usa o título novo.",
+		Description: "Troca o título de um zettel e reescreve [[título]], [[^título]], [[@título]] e [[título|rótulo]] em toda a base, para os links continuarem valendo. Falha se outro zettel já usa o título novo.",
 		Annotations: writes("Renomear zettel", false, true),
 	}, t.rename)
 	sdk.AddTool(s, &sdk.Tool{
@@ -80,7 +80,7 @@ func (t *tools) register(s *sdk.Server) {
 	}, t.delete)
 	sdk.AddTool(s, &sdk.Tool{
 		Name:        "get_links",
-		Description: "Lista os zettels que um zettel cita (links_to) e os que o citam (linked_from), com títulos. parent=true marca relação de pai ([[^título]]).",
+		Description: "Lista os zettels que um zettel cita (links_to) e os que o citam (linked_from), com títulos. parent=true marca relação de pai ([[^título]]); source=true marca fonte ([[@título]]), que não é ligação de conhecimento.",
 		Annotations: readOnly("Links do zettel"),
 	}, t.links)
 	sdk.AddTool(s, &sdk.Tool{
@@ -392,6 +392,9 @@ func refTitles(refs []zettel.LinkRef) string {
 		ts[i] = "«" + r.Title + "»"
 		if r.Parent {
 			ts[i] += " (pai)"
+		}
+		if r.Source {
+			ts[i] += " (fonte)"
 		}
 	}
 	return strings.Join(ts, ", ")

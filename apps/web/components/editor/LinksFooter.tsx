@@ -55,7 +55,7 @@ function Row({
 }
 
 /**
- * Rodapé "Liga a / Referenciado por" do zettel `id`. Some sem nenhum link.
+ * Rodapé "Liga a / Referenciado por / Fontes / Nasceram daqui" do zettel `id`. Some sem nenhum link.
  * `compact` (editor): uma linha por grupo, sem quebra, para não competir com a escrita.
  */
 export function LinksFooter({
@@ -73,9 +73,11 @@ export function LinksFooter({
   className?: string;
 }) {
   const index = useLinkIndex();
-  const out = index.outgoing(id).map((z) => ({ id: z.id, title: z.title }));
-  const inc = index.incoming(id).map((z) => ({ id: z.id, title: z.title }));
-  if (out.length === 0 && inc.length === 0) return null;
+  const out = index.outgoing(id);
+  const inc = index.incoming(id);
+  const sources = index.sources(id);
+  const derived = index.derived(id);
+  if (out.length + inc.length + sources.length + derived.length === 0) return null;
   return (
     <div
       data-no-pan
@@ -83,6 +85,8 @@ export function LinksFooter({
     >
       <Row label="Liga a" items={out} onNavigate={onNavigate} compact={compact} touch={touch} />
       <Row label="Referenciado por" items={inc} onNavigate={onNavigate} compact={compact} touch={touch} />
+      <Row label="Fontes" items={sources} onNavigate={onNavigate} compact={compact} touch={touch} />
+      <Row label="Nasceram daqui" items={derived} onNavigate={onNavigate} compact={compact} touch={touch} />
     </div>
   );
 }

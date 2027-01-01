@@ -15,6 +15,7 @@
   --zk-pink: #ff4de0;
   --zk-amber: #ffb000;
   --zk-green: #39ff88;
+  --zk-source: #9cc4d1;
   --zk-black: #04060b;
   /* Cor da janela: cada <ZkWin> sobrescreve com a cor do cluster. */
   --zk-accent: var(--zk-cyan);
@@ -1115,13 +1116,112 @@
   color: var(--zk-black);
   opacity: 1;
 }
-/* Wiki link no editor: mesmo verde tracejado da leitura (o hover não inverte —
-   o clique simples posiciona o cursor; abrir é Ctrl/⌘+clique). */
+/* Link de fonte ([[@título]]): apagado e pontilhado, distinto do conhecimento. */
+.zk-md .text-brand-light.zk-source {
+  color: var(--zk-source);
+  text-decoration-style: dotted;
+}
+.zk-md .text-brand-light.zk-source:hover {
+  background: var(--zk-source);
+  color: var(--zk-black);
+}
+/* Wiki link no editor: mesmo verde tracejado da leitura. Clique do mouse abre. */
 .zk-edit .ProseMirror .zk-wikilink {
   color: var(--zk-green);
   text-decoration-style: dashed;
 }
-/* Botão "abrir ↗" do hover (fica em document.body; o plugin põe a classe
+.zk-edit .ProseMirror .zk-wikilink.zk-source {
+  color: var(--zk-source);
+  text-decoration-style: dotted;
+}
+@media (hover: hover) and (pointer: fine) {
+  .zk-edit .ProseMirror .zk-wikilink:not(.zk-extlink) {
+    cursor: pointer;
+  }
+}
+.zk-row.zk-row-source {
+  border-style: dashed;
+}
+.zk-row.zk-row-source:not(:hover) {
+  border-color: var(--zk-line-strong);
+}
+/* Painel "editar conexão" (components/WikiLinkEditPanel.tsx), em document.body. */
+.zk-link-edit {
+  position: fixed;
+  z-index: 46;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(calc(340px * var(--zk-read-scale, 1)), calc(100vw - 8px));
+  padding: 10px;
+}
+.zk-link-edit--plain {
+  border: 1px solid #3f3f46;
+  border-radius: 8px;
+  background: #18181b;
+  color: #e4e4e7;
+  font-size: 14px;
+}
+.zk-link-edit label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.zk-link-edit label > span,
+.zk-link-edit-foot > span {
+  color: var(--zk-dim);
+  font-size: 0.85em;
+}
+.zk-link-edit input {
+  width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--zk-line-strong);
+  background: var(--zk-black);
+  color: var(--zk-text);
+  font: inherit;
+  outline: none;
+}
+.zk-link-edit input:focus {
+  border-color: var(--zk-cyan);
+}
+.zk-link-edit-kinds,
+.zk-link-edit-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.zk-link-edit-foot > span {
+  flex: 1;
+  min-width: 0;
+}
+.zk-link-edit-kinds > button,
+.zk-link-edit-foot > button {
+  padding: 2px 8px;
+  border: 1px solid var(--zk-line-strong);
+  background: transparent;
+  color: var(--zk-text);
+  font: inherit;
+  cursor: pointer;
+}
+.zk-link-edit-kinds > button {
+  flex: 1;
+}
+.zk-link-edit-kinds > button[aria-checked='true'],
+.zk-link-edit-foot > button[data-primary] {
+  border-color: var(--zk-green);
+  color: var(--zk-green);
+}
+.zk-link-edit button:focus-visible {
+  outline: 1px solid var(--zk-cyan);
+}
+.zk-link-edit-foot > button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.zk-link-edit-list {
+  border: 1px solid var(--zk-line-strong);
+}
+/* Botão "editar"/"abrir ↗" do hover (fica em document.body; o plugin põe a classe
    --zkos quando o editor está dentro de `.zk-edit`). */
 .zk-link-hover.zk-link-hover--zkos {
   border-color: var(--zk-green);
@@ -1488,6 +1588,7 @@
   --zk-pink: #ad1457;
   --zk-amber: #a66b00;
   --zk-green: #2e7d32;
+  --zk-source: #37606e;
   --zk-black: #ffffff;
   --zk-accent: #00838f;
   --zk-tree-0: #c62828;

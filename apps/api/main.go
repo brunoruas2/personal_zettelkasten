@@ -61,6 +61,11 @@ func main() {
 	drawingHandler := drawings.NewHandler(drawingRepo, drawingQuota)
 
 	zettelRepo := zettel.NewRepository(database)
+	if n, err := zettelRepo.ResyncSourceLinks(); err != nil {
+		log.Printf("source link resync failed: %v", err)
+	} else if n > 0 {
+		log.Printf("resynced links of %d zettel(s) with sources", n)
+	}
 	// Ponto único de escrita de zettels: o REST e (depois) o MCP usam o mesmo serviço.
 	// Barramento de tempo real: escritas de zettel e desenho publicam aqui e
 	// GET /api/events entrega por SSE.

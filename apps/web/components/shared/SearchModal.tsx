@@ -119,7 +119,7 @@ export function SearchModal({
     inputRef.current?.focus();
   }, []);
 
-  // Vizinhos (sem direção) por id — conexões, "avulso" e "Mora perto de".
+  // Vizinhos (sem direção) por id — conexões, "avulso" e "Mora perto de". Fonte não conta.
   const neighbors = useMemo(() => {
     const m = new Map<string, Set<string>>();
     const add = (a: string, b: string) => {
@@ -128,7 +128,7 @@ export function SearchModal({
       s.add(b);
     };
     for (const l of links) {
-      if (l.sourceId === l.targetId) continue;
+      if (l.sourceId === l.targetId || l.type === 'source-ref') continue;
       add(l.sourceId, l.targetId);
       add(l.targetId, l.sourceId);
     }

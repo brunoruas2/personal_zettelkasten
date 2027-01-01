@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/brunofullstack/zettelkasten/api/internal/models"
+	"github.com/brunofullstack/zettelkasten/api/internal/zettel"
 )
 
 // Export para o relógio (ESP32-S3, firmware S3Wear): um pacote binário único
@@ -81,7 +82,7 @@ func watchT9(title string) string {
 var (
 	watchDrawRe  = regexp.MustCompile(`!\[[^\]]*\]\(zk:draw/[^)]*\)`)
 	watchImageRe = regexp.MustCompile(`!\[[^\]]*\]\([^)]*\)`)
-	watchWikiRe  = regexp.MustCompile(`\[\[\^?([^\]|]*)(?:\|([^\]]*))?\]\]`)
+	watchWikiRe  = regexp.MustCompile(`\[\[[\^@]?([^\]|]*)(?:\|([^\]]*))?\]\]`)
 )
 
 // watchDiagramLangs são as cercas que o relógio não renderiza.
@@ -185,6 +186,7 @@ func buildWatchGraph(zettels []models.Zettel, links []models.Link) watchGraph {
 	}
 
 	seen := map[[2]uint32]bool{}
+	sources := make([]int, len(live)) // links de fonte: navegam, mas não fazem hub
 	for _, l := range links {
 		s, okS := idx[l.SourceID]
 		t, okT := idx[l.TargetID]
@@ -196,6 +198,10 @@ func buildWatchGraph(zettels []models.Zettel, links []models.Link) watchGraph {
 			continue
 		}
 		seen[k] = true
+		if l.Type == zettel.LinkSource {
+			sources[s]++
+			sources[t]++
+		}
 		notes[s].out = append(notes[s].out, t)
 		notes[t].in = append(notes[t].in, s)
 	}
@@ -206,13 +212,13 @@ func buildWatchGraph(zettels []models.Zettel, links []models.Link) watchGraph {
 
 	// Índice menor = updated_at mais recente, então desempatar por índice é
 	// desempatar por updated_at desc.
+	score := func(i uint32) int { return len(notes[i].out) + len(notes[i].in) - sources[i] }
 	var cand []uint32
 	for i := range notes {
-		if len(notes[i].out)+len(notes[i].in) > 0 {
+		if score(uint32(i)) > 0 {
 			cand = append(cand, uint32(i))
 		}
 	}
-	score := func(i uint32) int { return len(notes[i].out) + len(notes[i].in) }
 	sort.SliceStable(cand, func(a, b int) bool {
 		if score(cand[a]) != score(cand[b]) {
 			return score(cand[a]) > score(cand[b])

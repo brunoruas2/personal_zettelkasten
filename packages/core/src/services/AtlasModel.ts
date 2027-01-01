@@ -3,12 +3,15 @@ import type { Link } from '../models/Link';
 /**
  * Quem mora onde no Mapa: cluster (aba) → ilha → cidade. Função pura sobre o
  * índice, os links e a ordem das citações no corpo das trilhas. Cada zettel
- * aparece uma vez: como aba, como nome de ilha ou como cidade.
+ * aparece uma vez: como aba, como nome de ilha ou como cidade. Referências não
+ * aparecem, e link de fonte só escolhe a aba de quem não tem outro caminho.
  */
 
 /** Slugs do AZM com papel no mapa. */
 export const CLUSTER_SLUG = 'cluster';
 export const TRAIL_SLUG = 'trilha';
+/** Livro, capítulo, artigo: alvo dos links `[[@fonte]]`, fora do Mapa. */
+export const REFERENCE_SLUG = 'referencia';
 /** Descendentes para uma nota fora de trilha ganhar ilha própria. */
 export const FAMILY_MIN = 7;
 /** Cidades por ilha de notas soltas (o relaxamento é quadrático). */
@@ -76,20 +79,58 @@ function append<K, V>(m: Map<K, V[]>, k: K, v: V): void {
   else m.set(k, [v]);
 }
 
+/** Primeiro cluster em largura a partir de `start`: pelos pais; senão por qualquer link. */
+function nearestCluster(
+  start: string,
+  clusterIds: ReadonlySet<string>,
+  parents: ReadonlyMap<string, string[]>,
+  near: ReadonlyMap<string, ReadonlySet<string>>,
+): string {
+  const steps = [(id: string) => parents.get(id) ?? [], (id: string) => [...(near.get(id) ?? [])].sort(byText)];
+  for (const step of steps) {
+    const seen = new Set([start]);
+    const queue = [start];
+    for (let q = 0; q < queue.length; q++) {
+      for (const x of step(queue[q])) {
+        if (clusterIds.has(x)) return x;
+        if (seen.has(x)) continue;
+        seen.add(x);
+        queue.push(x);
+      }
+    }
+  }
+  return NO_CLUSTER;
+}
+
 export function buildAtlas({ zettels, links, typeOf, ruleRoots, order }: AtlasInput): Atlas {
   const title = new Map(zettels.map((z) => [z.id, z.title]));
-  const ids = zettels.map((z) => z.id).sort(byText);
+  const isReference = (id: string) => typeOf(id) === REFERENCE_SLUG;
+  const ids = zettels.map((z) => z.id).filter((id) => !isReference(id)).sort(byText);
   const near = new Map<string, Set<string>>(ids.map((id) => [id, new Set<string>()]));
   const cites = new Map<string, Set<string>>(ids.map((id) => [id, new Set<string>()]));
   const parents = new Map<string, string[]>();
+  /** Fontes de cada nota: link `[[@x]]` ou qualquer link com uma referência. */
+  const sources = new Map<string, string[]>();
+  // Grafo com as referências e sem os links de fonte: acha o cluster de uma fonte.
+  const fullNear = new Map<string, Set<string>>(zettels.map((z) => [z.id, new Set<string>()]));
+  const fullParents = new Map<string, string[]>();
   for (const l of links) {
-    if (l.sourceId === l.targetId || !near.has(l.sourceId) || !near.has(l.targetId)) continue;
+    if (l.sourceId === l.targetId || !fullNear.has(l.sourceId) || !fullNear.has(l.targetId)) continue;
+    const source = l.type === 'source-ref';
+    if (!source) {
+      fullNear.get(l.sourceId)!.add(l.targetId);
+      fullNear.get(l.targetId)!.add(l.sourceId);
+      if (l.type === 'parent-ref') append(fullParents, l.sourceId, l.targetId);
+    }
+    if (source || isReference(l.targetId)) append(sources, l.sourceId, l.targetId);
+    else if (isReference(l.sourceId)) append(sources, l.targetId, l.sourceId);
+    if (source || !near.has(l.sourceId) || !near.has(l.targetId)) continue;
     near.get(l.sourceId)!.add(l.targetId);
     near.get(l.targetId)!.add(l.sourceId);
     if (l.type === 'parent-ref') append(parents, l.sourceId, l.targetId);
     else cites.get(l.sourceId)!.add(l.targetId);
   }
-  for (const p of parents.values()) p.sort(byText);
+  for (const p of [...parents.values(), ...fullParents.values()]) p.sort(byText);
   const deg = (id: string) => near.get(id)!.size;
 
   const clusterIds = new Set(ids.filter((id) => typeOf(id) === CLUSTER_SLUG));
@@ -210,22 +251,7 @@ export function buildAtlas({ zettels, links, typeOf, ruleRoots, order }: AtlasIn
   }
 
   // Trilha → cluster: pela cadeia de pais; senão o mais perto por qualquer link.
-  const homeOf = (t: string): string => {
-    const steps = [(id: string) => parents.get(id) ?? [], (id: string) => [...near.get(id)!].sort(byText)];
-    for (const step of steps) {
-      const seen = new Set([t]);
-      const queue = [t];
-      for (let q = 0; q < queue.length; q++) {
-        for (const x of step(queue[q])) {
-          if (clusterIds.has(x)) return x;
-          if (seen.has(x)) continue;
-          seen.add(x);
-          queue.push(x);
-        }
-      }
-    }
-    return NO_CLUSTER;
-  };
+  const homeOf = (t: string): string => nearestCluster(t, clusterIds, parents, near);
 
   const childrenOf = new Map<string, string[]>();
   const inTrunk = new Set([...trunkOf.values()].flat());
@@ -294,12 +320,55 @@ export function buildAtlas({ zettels, links, typeOf, ruleRoots, order }: AtlasIn
     return { id: cid, title: name, islands, omitted };
   };
 
+  // Grupo sem caminho até um cluster: vai para a aba do cluster mais citado como
+  // fonte pelas notas dele (empate: menor id).
+  const adopted = new Map<string, string[]>();
+  const orphans: string[] = [];
+  const sourceHome = new Map<string, string>();
+  const clusterOfSource = (id: string): string => {
+    let c = sourceHome.get(id);
+    if (c === undefined) {
+      c = clusterIds.has(id) ? id : nearestCluster(id, clusterIds, fullParents, fullNear);
+      sourceHome.set(id, c);
+    }
+    return c;
+  };
+  const visited = new Set<string>();
+  const isTop = new Set(tops);
+  for (const t of tops) {
+    if (visited.has(t)) continue;
+    visited.add(t);
+    const group = [t];
+    for (let q = 0; q < group.length; q++) {
+      for (const x of near.get(group[q])!) {
+        if (visited.has(x)) continue;
+        visited.add(x);
+        group.push(x);
+      }
+    }
+    const votes = new Map<string, number>();
+    for (const id of group) {
+      for (const s of sources.get(id) ?? []) {
+        const c = clusterOfSource(s);
+        if (c !== NO_CLUSTER) votes.set(c, (votes.get(c) ?? 0) + 1);
+      }
+    }
+    const home = [...votes].sort((a, b) => b[1] - a[1] || byText(a[0], b[0]))[0]?.[0];
+    for (const id of group) {
+      if (!isTop.has(id)) continue;
+      if (home === undefined) orphans.push(id);
+      else append(adopted, home, id);
+    }
+  }
+  orphans.sort(byText);
+  const topsOf = (c: string) => (childrenOf.get(c) ?? []).concat(adopted.get(c) ?? []).sort(byText);
+
   const trailsOf = new Map<string, string[]>();
   for (const t of trails) append(trailsOf, homeOf(t), t);
   const clusters = [...clusterIds]
     .sort((a, b) => title.get(a)!.localeCompare(title.get(b)!, 'pt-BR') || byText(a, b))
-    .map((c) => build(c, childrenOf.get(c) ?? [], trailsOf.get(c) ?? []));
-  const rest = build(NO_CLUSTER, tops, trailsOf.get(NO_CLUSTER) ?? []);
+    .map((c) => build(c, topsOf(c), trailsOf.get(c) ?? []));
+  const rest = build(NO_CLUSTER, orphans, trailsOf.get(NO_CLUSTER) ?? []);
   if (rest.islands.length) clusters.push(rest);
 
   return { clusters, degree: new Map(ids.map((id) => [id, deg(id)])), ordered };

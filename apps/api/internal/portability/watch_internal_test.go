@@ -32,6 +32,7 @@ func TestWatchBody(t *testing.T) {
 	}{
 		{"wiki com rótulo", "veja [[Hábitos|hábitos]]", "veja hábitos", false},
 		{"wiki pai", "[[^Projetos DIY]] texto", "Projetos DIY texto", false},
+		{"wiki fonte", "de [[@SICP 1.1|SICP 1.1.3]] e [[@SICP]]", "de SICP 1.1.3 e SICP", false},
 		{"wiki simples", "ver [[ESP32]].", "ver ESP32.", false},
 		{"imagem", "a ![x](zk:img/abc) b", "a [imagem] b", false},
 		{"imagem externa", "![x](https://e.com/a.png)", "[imagem]", false},

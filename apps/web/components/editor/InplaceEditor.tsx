@@ -2,7 +2,7 @@
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { type Editor, useEditorState } from '@tiptap/react';
-import { firstLine, type Zettel } from '@zettelkasten/core';
+import { firstLine, formatLink, type LinkType, type Zettel } from '@zettelkasten/core';
 import { useZettelStore } from '../../store/useZettelStore';
 import { TipTapEditor, type TipTapEditorHandle } from '../TipTapEditor';
 import { TagInput } from '../TagInput';
@@ -59,7 +59,7 @@ export const InplaceEditor = forwardRef<
     variant: 'card' | 'mobile';
     autoFocusTitle?: boolean;
     onStatus: (s: SaveStatus) => void;
-    onCreateLink: (title: string) => void | Promise<void>;
+    onCreateLink: (title: string, type?: LinkType) => void | Promise<void>;
     /** Chip do rodapé de links: navega até o zettel (o editor grava antes). */
     onNavigateLink?: (id: string) => void;
     /** Anexos aguardando (para o cabeçalho do editor em tela cheia). */
@@ -68,8 +68,8 @@ export const InplaceEditor = forwardRef<
     initialCaret?: CaretAnchor | null;
     /** ZK//OS: blocos pesados renderizados no editor, com lápis. */
     renderedBlocks?: boolean;
-    /** Ctrl/⌘+clique num `[[link]]` do corpo (título do alvo); grava antes de chamar. */
-    onOpenWikiLink?: (title: string) => void;
+    /** Clique num `[[link]]` do corpo (título do alvo). `false` = não existe, nada abriu. */
+    onOpenWikiLink?: (title: string) => boolean;
     /** Foca o corpo ao montar (padrão). O Foco "folha de papel" monta sem roubar o foco. */
     autoFocus?: boolean;
     /** Chamado uma vez, quando o TipTap existe (para trocar o placeholder sem salto). */
@@ -488,8 +488,9 @@ export const InplaceEditor = forwardRef<
       <LinkPickerModal
         open={linkPickerOpen}
         zettels={zettels}
-        onSelect={(z, asParent) => {
-          editor?.chain().focus().insertContent(`[[${asParent ? '^' : ''}${z.title}]]`).run();
+        onSelect={(z, type) => {
+          const text = formatLink(z.title, type);
+          if (text) editor?.chain().focus().insertContent(text).run();
           setLinkPickerOpen(false);
         }}
         onClose={() => setLinkPickerOpen(false)}

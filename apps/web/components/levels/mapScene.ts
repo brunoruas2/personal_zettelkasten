@@ -74,7 +74,7 @@ export interface Scene {
   /** Cidade-pai na ilha, ou -1. */
   parent: Int32Array;
   near: number[][];
-  /** Quem cita → citado, só links comuns (`[[^pai]]` fica de fora). */
+  /** Quem cita → citado, só links comuns (`[[^pai]]` e `[[@fonte]]` ficam de fora). */
   children: number[][];
   bbox: Box | null;
 }
@@ -153,7 +153,7 @@ export function buildScene(cluster: ClusterView | undefined, links: Link[]): Sce
   for (const l of links) {
     const a = indexById.get(l.sourceId);
     const b = indexById.get(l.targetId);
-    if (a === undefined || b === undefined || a === b) continue;
+    if (a === undefined || b === undefined || a === b || l.type === 'source-ref') continue;
     if (l.type !== 'parent-ref') children[a].add(b);
     near[a].add(b);
     near[b].add(a);

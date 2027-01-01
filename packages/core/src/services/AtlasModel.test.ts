@@ -126,3 +126,52 @@ describe('splitLoose', () => {
     expect(again[1].trunk).toContain('novo');
   });
 });
+
+describe('fontes e referências', () => {
+  const src = (s: string, t: string): Link => ({ sourceId: s, targetId: t, type: 'source-ref' });
+  // livro → trilha → cluster, como o SICP: a trilha cita o livro com link comum.
+  const book = [up('t', 'cc'), link('t', 'livro'), up('livro', 't'), link('livro', 'cap'), up('cap', 'livro')];
+  const types = { cc: 'cluster', zz: 'cluster', t: 'trilha', livro: 'referencia', cap: 'referencia' };
+  const family = Array.from({ length: 7 }, (_, n) => up(`f${n}`, 'raiz'));
+  const tab = (a: ReturnType<typeof run>, id: string) => a.clusters.find((c) => c.id === id)!;
+
+  it('referência não aparece nem conta no grau', () => {
+    const a = run([...book, link('t', 'x'), link('x', 'cap')], types);
+    expect(cities(a)).toEqual(['x']);
+    expect(a.degree.get('x')).toBe(1);
+    expect(a.degree.has('livro')).toBe(false);
+  });
+
+  it('família de átomos forma ilha na aba da fonte', () => {
+    const a = run([...book, ...family, src('f3', 'cap')], types);
+    expect(tab(a, 'cc').islands.find((i) => i.kind === 'family')).toMatchObject({ key: 'i:raiz' });
+    expect(tab(a, NO_CLUSTER)).toBeUndefined();
+  });
+
+  it('átomo só com fonte fica em "Sem trilha" do cluster dela', () => {
+    const a = run([...book, src('atomo', 'cap')], types);
+    expect(tab(a, 'cc').islands.find((i) => i.kind === 'loose')!.trunk).toContain('atomo');
+    expect(a.degree.get('atomo')).toBe(0);
+  });
+
+  it('pai declarado vence a fonte', () => {
+    const a = run([...book, up('pai', 'zz'), up('atomo', 'pai'), src('atomo', 'cap')], types);
+    expect(tab(a, 'zz').islands[0].children).toEqual([{ id: 'atomo', parent: 'pai' }]);
+  });
+
+  it('a fonte mais citada escolhe a aba; empate vai para o menor id', () => {
+    const other = [up('artigo', 'zz')];
+    const t2 = { ...types, artigo: 'referencia' };
+    expect(tab(run([...book, ...other, up('b', 'a'), src('a', 'artigo'), src('b', 'artigo'), src('b', 'cap')], t2), 'zz').islands).toHaveLength(1);
+    expect(tab(run([...book, ...other, src('a', 'artigo'), src('a', 'cap')], t2), 'zz').islands).toHaveLength(0);
+  });
+
+  it('fonte que não é referência mantém lugar e tamanho', () => {
+    const base = [up('t', 'cc'), link('t', 'cap2'), link('t', 'cap3')];
+    const ty = { cc: 'cluster', t: 'trilha' };
+    const before = run(base, ty);
+    const after = run([...base, ...Array.from({ length: 20 }, (_, n) => src(`a${n}`, 'cap2'))], ty);
+    expect(after.degree.get('cap2')).toBe(before.degree.get('cap2'));
+    expect(after.clusters[0].islands[0]).toEqual(before.clusters[0].islands[0]);
+  });
+});

@@ -214,11 +214,16 @@ func (r *Repository) FindByTitle(userID, title string) (*models.Zettel, error) {
 	return z, err
 }
 
-// parsedLink is a title extracted from a [[wiki link]], plus whether it was
-// written as [[^Title]] (the referenced zettel is the parent of this one).
+// Tipos gravados em links.type (vazio = link comum de conhecimento).
+const (
+	LinkParent = "parent-ref" // [[^título]]: o alvo é o pai
+	LinkSource = "source-ref" // [[@título]]: o alvo é a fonte
+)
+
+// parsedLink é o título de um [[wiki link]] e o tipo dado pelo prefixo.
 type parsedLink struct {
-	title       string
-	isParentRef bool
+	title string
+	typ   string
 }
 
 // parseLinkTitles extrai títulos de [[wiki links]] do corpo do zettel.
@@ -237,17 +242,69 @@ func parseLinkTitles(body string) []parsedLink {
 		if pipeIdx := strings.Index(inner, "|"); pipeIdx != -1 {
 			inner = inner[:pipeIdx]
 		}
-		isParentRef := strings.HasPrefix(inner, "^")
-		title := inner
-		if isParentRef {
-			title = inner[1:]
+		l := parsedLink{title: inner}
+		switch {
+		case strings.HasPrefix(inner, "^"):
+			l = parsedLink{title: inner[1:], typ: LinkParent}
+		case strings.HasPrefix(inner, "@"):
+			l = parsedLink{title: inner[1:], typ: LinkSource}
 		}
-		if title != "" {
-			links = append(links, parsedLink{title: title, isParentRef: isParentRef})
+		if l.title != "" {
+			links = append(links, l)
 		}
 		body = body[start+end+2:]
 	}
 	return links
+}
+
+// SyncLinks resolve os [[wiki links]] do corpo e regrava as linhas de saída do
+// zettel. Cabe um link por par de zettels: conhecimento (comum ou pai) vence
+// fonte, em qualquer ordem no corpo; entre comum e pai vale o primeiro.
+func (r *Repository) SyncLinks(userID, sourceID, body string) error {
+	var links, sources []models.Link
+	for _, p := range parseLinkTitles(body) {
+		z, err := r.FindByTitle(userID, p.title)
+		if err != nil || z == nil {
+			continue
+		}
+		l := models.Link{SourceID: sourceID, TargetID: z.ID, Type: p.typ}
+		if p.typ == LinkSource {
+			sources = append(sources, l)
+		} else {
+			links = append(links, l)
+		}
+	}
+	return r.UpsertLinks(sourceID, append(links, sources...))
+}
+
+// ResyncSourceLinks refaz os links dos zettels vivos que têm [[@ no corpo, de
+// todos os usuários, sem tocar corpo nem updated_at. Roda no boot: cobre o que
+// foi escrito antes de o servidor conhecer o link de fonte.
+func (r *Repository) ResyncSourceLinks() (int, error) {
+	rows, err := r.db.Query(`SELECT user_id, id, body FROM zettels WHERE deleted_at IS NULL AND instr(body, '[[@') > 0`)
+	if err != nil {
+		return 0, err
+	}
+	type item struct{ user, id, body string }
+	var items []item
+	for rows.Next() {
+		var i item
+		if err := rows.Scan(&i.user, &i.id, &i.body); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		items = append(items, i)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	for _, i := range items {
+		if err := r.SyncLinks(i.user, i.id, i.body); err != nil {
+			return 0, err
+		}
+	}
+	return len(items), nil
 }
 
 // --- scan helpers ---

@@ -13,7 +13,7 @@ const FENCE = /^\s*(```|~~~)/;
 // Imagem/desenho não tem texto; link `[rótulo](url)` fica com o rótulo.
 const IMAGE = /!\[[^\]]*\]\([^)]*\)/g;
 const MD_LINK = /\[([^\]]*)\]\([^)]*\)/g;
-const WIKI = /\[\[\^?([^\]|]*)(?:\|([^\]]*))?\]\]/g;
+const WIKI = /\[\[[\^@]?([^\]|]*)(?:\|([^\]]*))?\]\]/g;
 const INLINE_MARKS = /(\*\*|__|~~|\*|`)/g;
 const BLOCK_PREFIX = /^\s*(?:#{1,6}\s+|>\s*|[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+)+/;
 

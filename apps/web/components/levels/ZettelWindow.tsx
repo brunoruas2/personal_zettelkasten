@@ -519,10 +519,13 @@ export function ZettelWindow({
   const byAgent = useAgentActivityStore((st) => st.active[id] !== undefined);
   const header = `${code} — ${title.toUpperCase()}${amber ? ' · EDITANDO' : titleSuffix ? ` · ${titleSuffix}` : ''}${byAgent ? ' · AGENTE' : ''}`;
 
-  const openWikiLink = (t: string) => {
+  /** `false` se o título não existe: no editor, o clique então só posiciona o cursor. */
+  const openWikiLink = (t: string): boolean => {
     // As actions (focus/consult) já gravam a edição antes de trocar.
     const target = resolveTitle(t);
-    if (target) onOpenLink(target);
+    if (!target) return false;
+    onOpenLink(target);
+    return true;
   };
 
   // Leitura: num fluxo, TEXTO no lugar de EDIT (edita-se no texto). No celular, o
@@ -741,7 +744,7 @@ export function ZettelWindow({
                     initialCaret={caretRef.current}
                     renderedBlocks
                     onStatus={setSave}
-                    onCreateLink={(t) => createLinked(t, meta?.title)}
+                    onCreateLink={(t, type) => createLinked(t, meta?.title, type)}
                     onOpenWikiLink={openWikiLink}
                   />
                 ) : (
@@ -818,7 +821,7 @@ export function ZettelWindow({
                       onStatus={setSave}
                       conflictTick={conflictTick}
                       onReady={() => setReadyKey(editorKey)}
-                      onCreateLink={(t) => createLinked(t, meta?.title)}
+                      onCreateLink={(t, type) => createLinked(t, meta?.title, type)}
                       onOpenWikiLink={openWikiLink}
                     />
                   </div>

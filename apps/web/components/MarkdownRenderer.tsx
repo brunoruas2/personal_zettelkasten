@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { splitLinkTarget } from '@zettelkasten/core';
 import { PlantUmlBlock } from './PlantUmlBlock';
 import { MermaidBlock } from './MermaidBlock';
 import { Chords } from './Chords';
@@ -42,18 +43,19 @@ interface Props {
 function WikiLinkButton({
   target,
   label,
-  isParentRef,
+  isSource,
   onLinkPress,
 }: {
   target: string;
   label: string;
-  isParentRef: boolean;
+  /** `[[@fonte]]`: aparência própria, distinta do link de conhecimento. */
+  isSource: boolean;
   onLinkPress: (title: string) => void;
 }) {
   return (
     <button
       onClick={() => onLinkPress(target)}
-      className="text-brand-light underline hover:opacity-80 transition-opacity"
+      className={`text-brand-light underline hover:opacity-80 transition-opacity${isSource ? ' zk-source' : ''}`}
     >
       {label}
     </button>
@@ -289,8 +291,7 @@ function renderInline(
       parts.push(<span key={`${keyPrefix}-t${k++}`}>{decodeText(text.slice(last, m.index))}</span>);
     }
     if (m[1] !== undefined) {
-      const rawTarget = m[1];
-      const target = rawTarget.startsWith('^') ? rawTarget.slice(1) : rawTarget;
+      const { target, type } = splitLinkTarget(m[1]);
       const label = m[2] ?? target;
       parts.push(
         disableWikiLinks ? (
@@ -300,7 +301,7 @@ function renderInline(
             key={`${keyPrefix}-l${k++}`}
             target={target}
             label={label}
-            isParentRef={rawTarget.startsWith('^')}
+            isSource={type === 'source-ref'}
             onLinkPress={onLinkPress}
           />
         ),

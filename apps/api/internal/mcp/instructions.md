@@ -2,7 +2,7 @@ Base de conhecimento Zettelkasten do usuário. Você lê e escreve nela como o p
 
 Modelo:
 - Um zettel = uma ideia, com título curto e único. Prefira vários zettels pequenos ligados a um texto longo.
-- Ligue zettels por [[título exato]] no corpo. [[^título]] marca o pai (hierarquia). [[título|rótulo]] mostra outro texto.
+- Ligue zettels por [[título exato]] no corpo. [[^título]] marca o pai (hierarquia). [[@título|ponto exato]] cita a fonte (livro, capítulo; tipo referencia): navega, mas não é ligação de conhecimento. [[título|rótulo]] mostra outro texto.
 - Tags em minúsculas e kebab-case (ex.: estrutura-de-dados). A tag inbox marca captura ainda não processada.
 - Corpo em Markdown. Blocos especiais: ```chords (cifra: acordes sobre a letra ou [Am] inline), ```plantuml, ```mermaid, ```abc (partitura).
 - Imagens: ![alt](zk:img/<id>) só referencia imagem que já existe; não dá para criar imagem por aqui. Desenhos: ![alt](zk:draw/<id>).

@@ -249,8 +249,9 @@ func TestTrailProgress(t *testing.T) {
 	e.typed(t, "Teste — SQL", "teste", "", "x")
 	e.mk(t, "Sem tipo", "x")
 	e.mk(t, "Curso", "x") // será o pai da trilha
+	e.typed(t, "Livro", "conteudo", "semente", "x") // citado só como fonte
 	// Ordem do corpo: JOIN, Índices, Normalização; o resto não conta.
-	trail := e.typed(t, "Estudar SQL", "", "", "[[^Curso]]\n[[JOIN]] depois [[Índices]] e [[SQL Antipatterns]], [[Teste — SQL]], [[Sem tipo]], [[Normalização]]")
+	trail := e.typed(t, "Estudar SQL", "", "", "[[^Curso]]\n[[JOIN]] depois [[Índices]] e [[SQL Antipatterns]], [[Teste — SQL]], [[Sem tipo]], [[Normalização]], [[@Livro]]")
 	cs := e.connect(t, e.keyA)
 
 	res, text := call(t, cs, "trail_progress", map[string]any{"id": trail})

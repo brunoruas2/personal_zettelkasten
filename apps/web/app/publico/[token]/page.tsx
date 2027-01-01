@@ -10,7 +10,7 @@ function plain(line: string): string {
   return itemLabel(
     line
       .replace(/!\[[^\]]*\]\(zk:[^)]*\)/g, '[imagem]')
-      .replace(/\[\[\^?([^\]|]*)(?:\|([^\]]*))?\]\]/g, (_, title: string, label?: string) => label ?? title)
+      .replace(/\[\[[\^@]?([^\]|]*)(?:\|([^\]]*))?\]\]/g, (_, title: string, label?: string) => label ?? title)
       .replace(/(\*\*|~~|`)/g, ''),
   );
 }

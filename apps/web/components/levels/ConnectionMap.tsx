@@ -109,7 +109,7 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
       if (typeById.get(a.typeId)?.slug !== 'hubnode' || !metaById.has(id)) continue;
       const nodes = new Set<number>();
       for (const l of links) {
-        if (l.sourceId !== id || l.type === 'parent-ref') continue;
+        if (l.sourceId !== id || l.type) continue;
         const i = scene.indexById.get(l.targetId);
         if (i !== undefined) nodes.add(i);
       }

@@ -176,8 +176,8 @@ export class ZettelController {
   }
 
   /**
-   * Zettels cujo corpo local cita `title` (`[[título` ou `[[^título`, sem
-   * caixa), com o trecho em volta da primeira citação. Lê por cursor — um
+   * Zettels cujo corpo local cita `title` (`[[título`, `[[^título` ou
+   * `[[@título`, sem caixa), com o trecho em volta da primeira citação. Lê por cursor — um
    * corpo por vez. Usado pelo aviso de links quebrados ao apagar.
    */
   async findCiting(title: string, excludeId?: string): Promise<CitingZettel[]> {
@@ -187,9 +187,8 @@ export class ZettelController {
     await this.repo.eachBody((id, body) => {
       if (id === excludeId) return;
       const lowerBody = body.toLowerCase();
-      let at = lowerBody.indexOf(`[[${lower}`);
-      if (at < 0) at = lowerBody.indexOf(`[[^${lower}`);
-      if (at < 0) return;
+      const at = ['', '^', '@'].map((p) => lowerBody.indexOf(`[[${p}${lower}`)).find((i) => i >= 0);
+      if (at === undefined) return;
       const end = body.indexOf(']]', at);
       const close = end < 0 ? at + title.length + 2 : end + 2;
       const flat = (s: string) => s.replace(/\s+/g, ' ');
@@ -219,7 +218,7 @@ export class ZettelController {
     await this.repo.eachBody((id, body) => {
       if (id === excludeId) return;
       const lowerBody = body.toLowerCase();
-      if (!lowerBody.includes(`[[${lowerOld}`) && !lowerBody.includes(`[[^${lowerOld}`)) return;
+      if (!['', '^', '@'].some((p) => lowerBody.includes(`[[${p}${lowerOld}`))) return;
       const newBody = rewriteLinkTitle(body, oldTitle, newTitle);
       if (newBody !== body) candidates.push({ id, body: newBody });
     });
@@ -243,7 +242,10 @@ export class ZettelController {
   }
 
   private async _syncLinks(zettel: Zettel): Promise<void> {
-    const parsed = parseLinks(zettel.body);
+    // Um link por par de zettels: conhecimento (comum ou pai) vence fonte.
+    const all = parseLinks(zettel.body);
+    const isSource = (p: (typeof all)[number]) => p.type === 'source-ref';
+    const parsed = [...all.filter((p) => !isSource(p)), ...all.filter(isSource)];
     const seen = new Set<string>();
     const links: Link[] = [];
 
@@ -252,7 +254,7 @@ export class ZettelController {
       if (target && !seen.has(target.id)) {
         seen.add(target.id);
         const link: Link = { sourceId: zettel.id, targetId: target.id };
-        if (p.isParentRef) link.type = 'parent-ref';
+        if (p.type) link.type = p.type;
         links.push(link);
       }
     }

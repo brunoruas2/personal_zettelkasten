@@ -6,6 +6,7 @@ import { Extension } from '@tiptap/core';
 import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import type { Node as PMNode } from '@tiptap/pm/model';
+import { splitLinkTarget } from '@zettelkasten/core';
 import { highlightTokens, type HighlightToken } from './hljs';
 import { chordRanges } from './chordSyntax';
 
@@ -21,7 +22,7 @@ const MD_LINK_RE = /(?<![!\[])\[([^\[\]\n]+)\]\((https?:\/\/[^)\s]+)\)/gi;
 const BARE_URL_RE = /https?:\/\/[^\s<>"\[\]]+/gi;
 const HTTP_RE = /^https?:\/\/\S+$/i;
 
-type ZkLink = { kind: 'wiki'; target: string } | { kind: 'url'; href: string };
+type ZkLink = { kind: 'wiki'; target: string; source: boolean } | { kind: 'url'; href: string };
 
 interface LinkSpec {
   zkLink: ZkLink;
@@ -72,7 +73,7 @@ function linkDecorations(doc: PMNode): DecorationSet {
     const push = (from: number, to: number, link: ZkLink, syntax: Array<[number, number]>) => {
       taken.push([from, to]);
       const spec: LinkSpec = { zkLink: link };
-      const cls = link.kind === 'wiki' ? 'zk-wikilink' : 'zk-wikilink zk-extlink';
+      const cls = link.kind === 'url' ? 'zk-wikilink zk-extlink' : link.source ? 'zk-wikilink zk-source' : 'zk-wikilink';
       decos.push(Decoration.inline(base + from, base + to, { class: cls, 'data-zk-link': link.kind }, spec));
       for (const [a, b] of syntax) {
         if (b > a) decos.push(Decoration.inline(base + a, base + b, { class: 'zk-wikilink-syntax' }));
@@ -86,11 +87,12 @@ function linkDecorations(doc: PMNode): DecorationSet {
       const to = from + m[0].length;
       if (!free(from, to)) continue;
       const raw = m[1];
-      const target = (raw.startsWith('^') ? raw.slice(1) : raw).trim();
+      const split = splitLinkTarget(raw.trim());
+      const target = split.target.trim();
       if (!target) continue;
       // Sintaxe esmaecida: `[[` (+ `alvo|` quando há rótulo) e `]]`.
       const openEnd = m[2] !== undefined ? from + 2 + raw.length + 1 : from + 2;
-      push(from, to, { kind: 'wiki', target }, [
+      push(from, to, { kind: 'wiki', target, source: split.type === 'source-ref' }, [
         [from, openEnd],
         [to - 2, to],
       ]);
@@ -138,32 +140,39 @@ export function openExternal(href: string): void {
   window.open(href, '_blank', 'noopener,noreferrer');
 }
 
-type GetOpen = () => ((title: string) => void) | undefined;
+/** Abre o zettel pelo título; `false` se ele não existe. */
+type GetOpen = () => ((title: string) => boolean) | undefined;
 
-/** Executa o link: wiki → `getOpen()` (false se não houver), url → nova aba. */
+/** Wiki link a editar: intervalo no documento, texto atual e onde ele está na tela. */
+export interface WikiLinkEdit {
+  from: number;
+  to: number;
+  text: string;
+  rect: DOMRect;
+}
+
+/** Executa o link: wiki → `getOpen()` (false se nada abriu), url → nova aba. */
 function activate(link: ZkLink, getOpen: GetOpen): boolean {
   if (link.kind === 'url') {
     openExternal(link.href);
     return true;
   }
-  const open = getOpen();
-  if (!open) return false;
-  open(link.target);
-  return true;
+  return getOpen()?.(link.target) ?? false;
 }
 
 const SHOW_DELAY = 300;
 const HIDE_DELAY = 200;
 
 /**
- * Botão "abrir ↗" que aparece ao parar o mouse sobre um link pintado. Um só
+ * Botão que aparece ao parar o mouse sobre um link pintado: "editar" no wiki link
+ * (o clique simples já abre) e "abrir ↗" no externo. Um só
  * elemento imperativo em `document.body` (sem estado React por mousemove).
- * Só aparece com mouse; passar o mouse não abre nada.
+ * Só aparece com mouse; passar o mouse não faz nada.
  */
 class LinkHoverView {
   private btn: HTMLButtonElement;
   private mq: MediaQueryList | null;
-  private current: { key: string; link: ZkLink } | null = null;
+  private current: { key: string; link: ZkLink; from: number; to: number; rect: DOMRect } | null = null;
   private pendingKey: string | null = null;
   private showTimer: ReturnType<typeof setTimeout> | null = null;
   private hideTimer: ReturnType<typeof setTimeout> | null = null;
@@ -171,13 +180,13 @@ class LinkHoverView {
   constructor(
     private view: EditorView,
     private getOpen: GetOpen,
+    private onEdit: (edit: WikiLinkEdit) => void,
   ) {
     this.mq = typeof window.matchMedia === 'function' ? window.matchMedia('(hover: hover) and (pointer: fine)') : null;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'zk-link-hover';
     btn.contentEditable = 'false';
-    btn.textContent = 'abrir ↗';
     btn.style.display = 'none';
     btn.addEventListener('mousedown', this.onBtnMouseDown);
     btn.addEventListener('click', this.onBtnClick);
@@ -245,7 +254,6 @@ class LinkHoverView {
     const deco = at ? linkAt(this.view.state, at.pos) : null;
     if (!deco) return this.scheduleHide();
     const link = (deco.spec as LinkSpec).zkLink;
-    if (link.kind === 'wiki' && !this.getOpen()) return this.scheduleHide();
     const key = `${deco.from}:${deco.to}`;
     if (this.current?.key === key) return this.cancelHide();
     if (this.pendingKey === key) return;
@@ -255,15 +263,18 @@ class LinkHoverView {
     const rects = Array.from(el.getClientRects());
     const rect = rects.find((r) => e.clientY >= r.top && e.clientY <= r.bottom) ?? el.getBoundingClientRect();
     const x = e.clientX;
-    this.showTimer = setTimeout(() => this.show(key, link, rect, x), SHOW_DELAY);
+    const { from, to } = deco;
+    this.showTimer = setTimeout(() => this.show({ key, link, from, to, rect }, x), SHOW_DELAY);
   };
 
-  private show(key: string, link: ZkLink, rect: DOMRect, x: number) {
+  private show(current: NonNullable<LinkHoverView['current']>, x: number) {
     this.showTimer = null;
     this.pendingKey = null;
-    this.current = { key, link };
+    this.current = current;
+    const { link, rect } = current;
     const btn = this.btn;
-    const label = link.kind === 'wiki' ? `Abrir «${link.target}»` : `Abrir ${link.href}`;
+    const label = link.kind === 'wiki' ? `Editar a conexão com «${link.target}»` : `Abrir ${link.href}`;
+    btn.textContent = link.kind === 'wiki' ? 'editar' : 'abrir ↗';
     btn.title = label;
     btn.setAttribute('aria-label', label);
     btn.classList.toggle('zk-link-hover--zkos', this.view.dom.closest('.zk-edit') !== null);
@@ -281,19 +292,33 @@ class LinkHoverView {
 
   private onBtnClick = (e: MouseEvent) => {
     e.preventDefault();
-    const link = this.current?.link;
+    const cur = this.current;
     this.hide();
-    if (link) activate(link, this.getOpen);
+    if (!cur) return;
+    if (cur.link.kind === 'url') activate(cur.link, this.getOpen);
+    else this.onEdit({ from: cur.from, to: cur.to, text: this.view.state.doc.textBetween(cur.from, cur.to, undefined, '\n'), rect: cur.rect });
   };
 }
 
 /**
  * Pinta `[[link]]`, `[rótulo](http(s)://…)` e URLs soltas como na leitura.
- * Ctrl/⌘+clique (ou o botão "abrir ↗" do hover) abre: wiki link chama `getOpen()`
- * com o título do alvo (`^` de link-pai removido, rótulo `|x` ignorado); link
- * externo abre numa nova aba.
+ * Clique do mouse num wiki link (ou Ctrl/⌘+clique) chama `getOpen()` com o título
+ * do alvo (sem o prefixo `^`/`@` e sem o rótulo); link externo abre numa nova aba
+ * só com Ctrl/⌘+clique ou pelo botão do hover. O hover do wiki link chama `onEdit`.
  */
-export function createWikiLinkDecorations(getOpen: GetOpen) {
+export function createWikiLinkDecorations(getOpen: GetOpen, onEdit: (edit: WikiLinkEdit) => void) {
+  // O `handleClick` recebe um MouseEvent, sem o tipo de ponteiro: em toque, tocar
+  // num link só posiciona o cursor.
+  let pointer = '';
+  const plainMouseClick = (e: MouseEvent) =>
+    pointer === 'mouse' &&
+    e.button === 0 &&
+    !e.shiftKey &&
+    !e.altKey &&
+    // Clique no vazio depois do link também cai na posição do fim dele.
+    e.target instanceof Element &&
+    e.target.closest('[data-zk-link]') !== null &&
+    (window.getSelection()?.isCollapsed ?? true);
   return Extension.create({
     name: 'zkWikiLinkDecorations',
     addProseMirrorPlugins() {
@@ -304,14 +329,21 @@ export function createWikiLinkDecorations(getOpen: GetOpen) {
             init: (_, state) => linkDecorations(state.doc),
             apply: (tr, old) => (tr.docChanged ? linkDecorations(tr.doc) : old),
           },
-          view: (view) => new LinkHoverView(view, getOpen),
+          view: (view) => new LinkHoverView(view, getOpen, onEdit),
           props: {
             decorations: (state) => linkKey.getState(state),
+            handleDOMEvents: {
+              pointerdown: (_view, e) => {
+                pointer = e.pointerType;
+                return false;
+              },
+            },
             handleClick: (view, pos, event) => {
-              if (!(event.ctrlKey || event.metaKey)) return false;
               const deco = linkAt(view.state, pos);
               if (!deco) return false;
-              if (!activate((deco.spec as LinkSpec).zkLink, getOpen)) return false;
+              const link = (deco.spec as LinkSpec).zkLink;
+              if (!(event.ctrlKey || event.metaKey) && !(link.kind === 'wiki' && plainMouseClick(event))) return false;
+              if (!activate(link, getOpen)) return false;
               event.preventDefault();
               return true;
             },

@@ -180,10 +180,10 @@ func (t *tools) trailProgress(_ context.Context, _ *sdk.CallToolRequest, in trai
 	}
 
 	// Só os links de saída comuns (o link de pai [[^título]] aponta para o pai
-	// da própria trilha), na ordem em que aparecem no corpo.
+	// da própria trilha; o de fonte [[@título]] não é conteúdo), na ordem em que aparecem no corpo.
 	refs := make([]zettel.LinkRef, 0, len(outRefs))
 	for _, r := range outRefs {
-		if !r.Parent {
+		if !r.Parent && !r.Source {
 			refs = append(refs, r)
 		}
 	}

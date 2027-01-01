@@ -5,7 +5,7 @@ import { parseLinks } from './LinkParser';
 /**
  * Filhos que o leitor pode embutir dentro do zettel pai: alvos de links de
  * saída comuns (`[[Título]]`, sem `type`). `[[^Título]]` declara o alvo como
- * *pai* de quem escreve, então nunca gera filho. Auto-link e título sem zettel
+ * *pai* de quem escreve e `[[@Título]]` como fonte: nenhum dos dois gera filho. Auto-link e título sem zettel
  * correspondente são ignorados; cada filho aparece uma vez, na ordem da
  * primeira ocorrência no corpo.
  *
@@ -44,7 +44,7 @@ export function selectEmbeddableChildren<T extends Pick<Zettel, 'id' | 'title'>>
   const result: T[] = [];
   const seen = new Set<string>();
   for (const p of parseLinks(body)) {
-    if (p.isParentRef) continue;
+    if (p.type) continue;
     const child = byTitle.get(p.target.trim().toLowerCase());
     if (!child || seen.has(child.id)) continue;
     seen.add(child.id);
@@ -55,7 +55,7 @@ export function selectEmbeddableChildren<T extends Pick<Zettel, 'id' | 'title'>>
 
 /**
  * Títulos dos `[[links]]` comuns de um trecho de texto (um bloco do Markdown ou
- * um parágrafo do editor), na ordem em que aparecem. Exclui `[[^pai]]` e o que
+ * um parágrafo do editor), na ordem em que aparecem. Exclui `[[^pai]]`, `[[@fonte]]` e o que
  * está em code span, onde `[[x]]` é código. É o que decide em qual bloco cada
  * filho é ancorado: tanto o `MarkdownRenderer` quanto o editor usam esta função,
  * cada um contando só a primeira ocorrência de cada título.
@@ -64,6 +64,6 @@ export function extractPlainWikiTitles(text: string): string[] {
   if (!text.includes('[[')) return [];
   const withoutCode = text.replace(/`[^`\n]*`/g, (m) => ' '.repeat(m.length));
   return parseLinks(withoutCode)
-    .filter((p) => !p.isParentRef)
+    .filter((p) => !p.type)
     .map((p) => p.target);
 }

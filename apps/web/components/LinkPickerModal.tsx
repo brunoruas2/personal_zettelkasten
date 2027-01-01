@@ -2,26 +2,33 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { fuzzyFilter } from '@zettelkasten/core';
-import type { ZettelMeta as Zettel } from '@zettelkasten/core';
+import type { LinkType, ZettelMeta as Zettel } from '@zettelkasten/core';
+import { isReference } from '../lib/references';
+
+const KINDS: { type?: LinkType; label: string }[] = [
+  { label: 'Conhecimento' },
+  { type: 'parent-ref', label: 'Pai desta nota' },
+  { type: 'source-ref', label: 'Fonte' },
+];
 
 interface Props {
   open: boolean;
   zettels: Zettel[];
-  onSelect: (zettel: Zettel, asParent: boolean) => void;
+  onSelect: (zettel: Zettel, type?: LinkType) => void;
   onClose: () => void;
 }
 
 export function LinkPickerModal({ open, zettels, onSelect, onClose }: Props) {
   const [query, setQuery] = useState('');
-  const [asParent, setAsParent] = useState(false);
+  const [type, setType] = useState<LinkType | undefined>();
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const results = fuzzyFilter(zettels, query).slice(0, 20);
+  const results = fuzzyFilter(type === 'source-ref' ? zettels.filter((z) => isReference(z.id)) : zettels, query).slice(0, 20);
 
   useEffect(() => {
     if (open) {
       setQuery('');
-      setAsParent(false);
+      setType(undefined);
       setTimeout(() => inputRef.current?.focus(), 50);
       // iOS ignores overflow:hidden on body. The reliable fix is position:fixed
       // with the scroll offset saved so the page doesn't jump on close.
@@ -79,27 +86,32 @@ export function LinkPickerModal({ open, zettels, onSelect, onClose }: Props) {
           />
         </div>
 
-        <label className="flex items-center gap-2 px-5 pb-2 text-xs text-zk-dim">
-          <input
-            type="checkbox"
-            className="accent-[var(--zk-cyan)]"
-            checked={asParent}
-            onChange={(e) => setAsParent(e.target.checked)}
-          />
-          Inserir como pai desta nota
-        </label>
+        <div role="radiogroup" aria-label="Tipo do link" className="flex flex-wrap gap-x-4 px-5 pb-2 text-xs text-zk-dim">
+          {KINDS.map((k) => (
+            <label key={k.label} className="flex min-h-[44px] items-center gap-2">
+              <input
+                type="radio"
+                name="link-type"
+                className="accent-[var(--zk-cyan)]"
+                checked={type === k.type}
+                onChange={() => setType(k.type)}
+              />
+              {k.label}
+            </label>
+          ))}
+        </div>
 
         {/* Results */}
         <div className="max-h-72 overflow-y-auto overscroll-contain pb-2">
           {results.length === 0 ? (
             <p className="py-10 text-center text-sm text-zk-dim">
-              {zettels.length === 0 ? 'Nenhum zettel criado ainda.' : 'Nenhum resultado.'}
+              {zettels.length === 0 ? 'Nenhum zettel criado ainda.' : type === 'source-ref' ? 'Nenhuma Referência encontrada.' : 'Nenhum resultado.'}
             </p>
           ) : (
             results.map((z) => (
               <button
                 key={z.id}
-                onClick={() => { setQuery(''); onSelect(z, asParent); }}
+                onClick={() => { setQuery(''); onSelect(z, type); }}
                 className="w-full px-5 py-3.5 text-left hover:bg-[color-mix(in_srgb,var(--zk-cyan)_18%,transparent)]"
               >
                 <div className="text-sm text-zk-text">{z.title}</div>

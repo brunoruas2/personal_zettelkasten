@@ -266,20 +266,7 @@ func (h *Handler) importJSON(w http.ResponseWriter, r *http.Request) {
 
 // syncLinks resolves [[wiki link]] titles to IDs and upserts the links table.
 func (h *Handler) syncLinks(userID, sourceID, body string) {
-	parsed := parseLinkTitles(body)
-	var links []models.Link
-	for _, p := range parsed {
-		z, err := h.repo.FindByTitle(userID, p.title)
-		if err != nil || z == nil {
-			continue
-		}
-		l := models.Link{SourceID: sourceID, TargetID: z.ID}
-		if p.isParentRef {
-			l.Type = "parent-ref"
-		}
-		links = append(links, l)
-	}
-	_ = h.repo.UpsertLinks(sourceID, links)
+	_ = h.repo.SyncLinks(userID, sourceID, body)
 }
 
 // --- helpers ---
@@ -310,39 +297,6 @@ func writeMarkdownFile(w io.Writer, z models.Zettel) {
 	tagsJSON, _ := json.Marshal(z.Tags)
 	fmt.Fprintf(w, "---\nid: %s\ntags: %s\ncreated_at: %s\nupdated_at: %s\n---\n\n# %s\n\n%s\n",
 		z.ID, string(tagsJSON), createdAt, updatedAt, z.Title, z.Body)
-}
-
-type parsedLink struct {
-	title       string
-	isParentRef bool
-}
-
-func parseLinkTitles(body string) []parsedLink {
-	var links []parsedLink
-	for {
-		start := strings.Index(body, "[[")
-		if start == -1 {
-			break
-		}
-		end := strings.Index(body[start:], "]]")
-		if end == -1 {
-			break
-		}
-		inner := body[start+2 : start+end]
-		if pipeIdx := strings.Index(inner, "|"); pipeIdx != -1 {
-			inner = inner[:pipeIdx]
-		}
-		isParentRef := strings.HasPrefix(inner, "^")
-		title := inner
-		if isParentRef {
-			title = inner[1:]
-		}
-		if title != "" {
-			links = append(links, parsedLink{title: title, isParentRef: isParentRef})
-		}
-		body = body[start+end+2:]
-	}
-	return links
 }
 
 func jsonError(w http.ResponseWriter, status int, msg string) {

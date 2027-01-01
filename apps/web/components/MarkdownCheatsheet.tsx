@@ -127,6 +127,7 @@ export function MarkdownCheatsheet({ open, onClose }: Props) {
             <Row syntax="[[título]]" desc="Link para outro zettel" />
             <Row syntax="[[alvo|label]]" desc="Link com texto customizado" />
             <Row syntax="[[^título]]" desc="Marca título como pai desta nota" />
+            <Row syntax="[[@título|ponto exato]]" desc="Cita a fonte (livro, capítulo); fica fora do mapa" />
             <Row syntax="![alt](url)" desc="Imagem (markdown)" />
             <Row syntax="https://...png" desc="URL de imagem direta (renderiza inline)" />
           </Section>

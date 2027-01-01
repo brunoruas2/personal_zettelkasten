@@ -43,3 +43,7 @@ describe('firstLine', () => {
     expect(firstLine('```\nsó código\n```')).toBe('');
   });
 });
+
+it('link de fonte aparece sem o @', () => {
+  expect(firstLine('de [[@SICP 1.1|SICP 1.1.3]] e [[@SICP]]')).toBe('de SICP 1.1.3 e SICP');
+});

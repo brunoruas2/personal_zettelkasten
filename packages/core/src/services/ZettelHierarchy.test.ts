@@ -308,3 +308,7 @@ describe('subtreeDepths', () => {
     expect(Object.fromEntries(d)).toEqual({ r: 0, a: 1, b: 1, c: 2 });
   });
 });
+
+it('link de fonte não entra na hierarquia', () => {
+  expect(buildChildAdjacency([{ sourceId: 'a', targetId: 'livro', type: 'source-ref' }]).size).toBe(0);
+});

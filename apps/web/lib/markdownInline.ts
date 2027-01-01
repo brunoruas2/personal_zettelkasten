@@ -1,3 +1,5 @@
+import { splitLinkTarget } from '@zettelkasten/core';
+
 // Groups: 1=wikiTarget 2=wikiLabel 3=bold 4=italic 5=code 6=strike 7=imgAlt 8=imgUrl 9=bareImgUrl 10=linkText 11=linkUrl 12=bareUrl 13=autolinkUrl 14=escapedChar
 // O grupo 14 (`\` + pontuação ASCII, CommonMark) fica no fim para não renumerar os demais. Como
 // o regex casa na posição mais à esquerda e o `\` precede o caractere escapado, o escape vence:
@@ -53,15 +55,12 @@ export function buildLineOffsetMap(line: string): number[] {
     }
 
     if (m[1] !== undefined) {
-      // [[target]], [[target|label]], [[^target]] or [[^target|label]]
-      const rawTarget = m[1];
-      const isParentRef = rawTarget.startsWith('^');
-      const target = isParentRef ? rawTarget.slice(1) : rawTarget;
+      // [[target]], [[target|label]], and the same with a `^` (parent) or `@` (source) prefix
+      const { target, prefix } = splitLinkTarget(m[1]);
       const label = m[2] ?? target;
-      const caretLen = isParentRef ? 1 : 0;
       const labelRawStart = m[2] !== undefined
-        ? m.index + 2 + caretLen + target.length + 1
-        : m.index + 2 + caretLen;
+        ? m.index + 2 + prefix.length + target.length + 1
+        : m.index + 2 + prefix.length;
       pushPassthrough(labelRawStart, label);
     } else if (m[3] !== undefined) {
       pushPassthrough(m.index + 2, m[3]);

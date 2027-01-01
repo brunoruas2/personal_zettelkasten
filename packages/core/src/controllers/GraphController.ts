@@ -3,6 +3,7 @@ import type { Link, Graph, GraphNode, GraphEdge } from '../models/Link';
 
 export class GraphController {
   buildGraph(zettels: Pick<ZettelMeta, 'id' | 'title' | 'tags'>[], links: Link[]): Graph {
+    links = links.filter((l) => l.type !== 'source-ref');
     const connectionCount = new Map<string, number>();
 
     for (const z of zettels) {

@@ -34,7 +34,7 @@ import Suggestion, {
 } from '@tiptap/suggestion';
 import { PluginKey } from '@tiptap/pm/state';
 import type { Node as PMNode, Slice } from '@tiptap/pm/model';
-import { generateId, type ZettelMeta as Zettel } from '@zettelkasten/core';
+import { generateId, splitLinkTarget, type LinkType, type ZettelMeta as Zettel } from '@zettelkasten/core';
 import { PlantUmlBlock } from './PlantUmlBlock';
 import { MermaidBlock } from './MermaidBlock';
 import { useDiagramLayout } from '../lib/diagramLayout';
@@ -47,7 +47,9 @@ import { ZettelImage } from './ZettelImage';
 import { Chords } from './Chords';
 import { AbcNotation } from './AbcNotation';
 import { placeCaret, type CaretAnchor } from '../lib/caretAnchor';
-import { createWikiLinkDecorations, createCodeHighlight, createChordDecorations, createListTreeDecorations } from '../lib/editorDecorations';
+import { isReference } from '../lib/references';
+import { WikiLinkEditPanel } from './WikiLinkEditPanel';
+import { type WikiLinkEdit, createWikiLinkDecorations, createCodeHighlight, createChordDecorations, createListTreeDecorations } from '../lib/editorDecorations';
 import { transposeLine } from '../lib/chordSyntax';
 import { useDrawingEditHost } from '../hooks/useDrawingEditHost';
 import { drawingStore, emptyDrawingRecord, subscribeDrawingsBusy, getDrawingsBusy } from '../lib/drawingSync';
@@ -151,18 +153,20 @@ interface Props {
    * Galáxia: oferece "Criar «X» ao lado deste zettel" no autocomplete de `[[`
    * quando o título não existe. Sem a prop (páginas antigas), nada muda.
    */
-  onCreateLink?: (title: string) => void | Promise<void>;
+  onCreateLink?: (title: string, type?: LinkType) => void | Promise<void>;
   /** ZK//OS: diagramas, cifras, partituras, imagens e desenhos renderizados no editor. */
   renderedBlocks?: boolean;
-  /** Ctrl/⌘+clique num `[[link]]` do editor: recebe o título do alvo. */
-  onWikiLinkOpen?: (title: string) => void;
+  /** Clique num `[[link]]` do editor: recebe o título do alvo; `false` se ele não existe. */
+  onWikiLinkOpen?: (title: string) => boolean;
 }
 
 /** Item sintético do autocomplete de `[[` que cria o zettel citado. */
 const CREATE_LINK_ID = '__create_link__';
+/** O mesmo para `[[@`: o zettel criado nasce do tipo Referência. */
+const CREATE_REF_ID = '__create_ref__';
 
-function createLinkItem(title: string): Zettel {
-  return { id: CREATE_LINK_ID, title, tags: [], createdAt: 0, updatedAt: 0, bodyLen: 0, bodyAt: null };
+function createLinkItem(title: string, id: string): Zettel {
+  return { id, title, tags: [], createdAt: 0, updatedAt: 0, bodyLen: 0, bodyAt: null };
 }
 
 interface WikiPopupState {
@@ -261,6 +265,10 @@ const WikiLinkPopup = forwardRef<WikiPopupHandle, WikiPopupState>(
             {zettel.id === CREATE_LINK_ID ? (
               <span>
                 Criar «<span className="font-medium">{zettel.title}</span>» ao lado deste zettel
+              </span>
+            ) : zettel.id === CREATE_REF_ID ? (
+              <span>
+                Criar referência «<span className="font-medium">{zettel.title}</span>»
               </span>
             ) : (
               zettel.title
@@ -1052,6 +1060,8 @@ export const TipTapEditor = forwardRef<TipTapEditorHandle, Props>(
     // Popup state
     const [wikiPopup, setWikiPopup] = useState<WikiPopupState | null>(null);
     const [slashPopup, setSlashPopup] = useState<SlashPopupState | null>(null);
+    /** Wiki link aberto no painel de edição (botão "editar" do hover). */
+    const [linkEdit, setLinkEdit] = useState<WikiLinkEdit | null>(null);
 
     // Stable refs to popup setters (used inside extension closures)
     const setWikiPopupRef = useRef(setWikiPopup);
@@ -1163,20 +1173,23 @@ export const TipTapEditor = forwardRef<TipTapEditorHandle, Props>(
               // confirmaria "Criar «X]]»".
               allow: ({ state, range }) => !state.doc.textBetween(range.from + 2, range.to).includes(']'),
               items: ({ query }) => {
-                const raw = (query.startsWith('^') ? query.slice(1) : query).trim();
+                const { target, type } = splitLinkTarget(query);
+                const raw = target.trim();
                 const q = raw.toLowerCase();
+                // `[[@` só oferece Referências; à mão, o link de fonte vale para qualquer tipo.
+                const source = type === 'source-ref';
                 const found = zettelsSuggestionRef.current
-                  .filter((z) => !q || z.title.toLowerCase().includes(q))
+                  .filter((z) => (!q || z.title.toLowerCase().includes(q)) && (!source || isReference(z.id)))
                   .slice(0, 8);
-                if (onCreateLinkRef.current && raw && !/[[\]]/.test(raw) && !zettelsSuggestionRef.current.some((z) => z.title.toLowerCase() === q)) {
-                  found.push(createLinkItem(raw));
+                if (onCreateLinkRef.current && raw && !/[[\]|]/.test(raw) && !zettelsSuggestionRef.current.some((z) => z.title.toLowerCase() === q)) {
+                  found.push(createLinkItem(raw, source ? CREATE_REF_ID : CREATE_LINK_ID));
                 }
                 return found;
               },
               command: ({ editor, range, props: zettel }) => {
                 const typed = editor.state.doc.textBetween(range.from + 2, range.to);
-                const prefix = typed.startsWith('^') ? '^' : '';
-                if (zettel.id === CREATE_LINK_ID) void onCreateLinkRef.current?.(zettel.title);
+                const { prefix, type } = splitLinkTarget(typed);
+                if (zettel.id === CREATE_LINK_ID || zettel.id === CREATE_REF_ID) void onCreateLinkRef.current?.(zettel.title, type);
                 editor
                   .chain()
                   .focus()
@@ -1414,7 +1427,7 @@ export const TipTapEditor = forwardRef<TipTapEditorHandle, Props>(
         Placeholder.configure({ placeholder: placeholder ?? '' }),
         WikiLinkExtension,
         SlashCommandExtension,
-        createWikiLinkDecorations(() => onWikiLinkOpenRef.current),
+        createWikiLinkDecorations(() => onWikiLinkOpenRef.current, setLinkEdit),
         createCodeHighlight(RENDERED_LANGS),
         createChordDecorations(),
         createListTreeDecorations(),
@@ -1560,6 +1573,15 @@ export const TipTapEditor = forwardRef<TipTapEditorHandle, Props>(
             command={wikiPopup.command}
             clientRect={wikiPopup.clientRect}
             themed={!!editor?.view.dom.closest('.zk-edit')}
+          />
+        )}
+        {linkEdit && editor && (
+          <WikiLinkEditPanel
+            key={`${linkEdit.from}:${linkEdit.text}`}
+            editor={editor}
+            edit={linkEdit}
+            zettels={zettels ?? []}
+            onClose={() => setLinkEdit(null)}
           />
         )}
         {slashPopup && (

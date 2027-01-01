@@ -156,9 +156,10 @@ type LinkRef struct {
 	ID     string `json:"id"`
 	Title  string `json:"title"`
 	Parent bool   `json:"parent"`
+	Source bool   `json:"source"`
 }
 
-// OutgoingLinks: zettels que id cita (Parent = escrito como [[^título]]).
+// OutgoingLinks: zettels que id cita (Parent = escrito como [[^título]], Source = [[@título]]).
 func (r *Repository) OutgoingLinks(userID, id string) ([]LinkRef, error) {
 	return r.linkRefs(`
 		SELECT z.id, z.title, l.type FROM links l JOIN zettels z ON z.id = l.target_id
@@ -166,7 +167,7 @@ func (r *Repository) OutgoingLinks(userID, id string) ([]LinkRef, error) {
 	`, id, userID)
 }
 
-// IncomingLinks: zettels que citam id (Parent = id é pai deles).
+// IncomingLinks: zettels que citam id (Parent = id é pai deles, Source = id é fonte deles).
 func (r *Repository) IncomingLinks(userID, id string) ([]LinkRef, error) {
 	return r.linkRefs(`
 		SELECT z.id, z.title, l.type FROM links l JOIN zettels z ON z.id = l.source_id
@@ -187,7 +188,8 @@ func (r *Repository) linkRefs(q string, args ...any) ([]LinkRef, error) {
 		if err := rows.Scan(&l.ID, &l.Title, &typ); err != nil {
 			return nil, err
 		}
-		l.Parent = typ.Valid && typ.String == "parent-ref"
+		l.Parent = typ.String == LinkParent
+		l.Source = typ.String == LinkSource
 		out = append(out, l)
 	}
 	return out, rows.Err()

@@ -20,6 +20,7 @@ import {
   type AtlasIsland,
   type City,
   type IslandBody,
+  REFERENCE_SLUG,
   type IslandKind,
   type MapIslandData,
   type ZettelMeta,
@@ -178,7 +179,7 @@ export function useMapData(): MapData {
   // Assinaturas: o índice, os links e as atribuições são objetos novos a cada gravação.
   const idsKey = useMemo(() => visible.map((z) => `${z.id}:${z.title}`).sort().join('\n'), [visible]);
   const linksKey = useMemo(
-    () => links.map((l) => `${l.sourceId}>${l.targetId}${l.type === 'parent-ref' ? '^' : ''}`).sort().join(' '),
+    () => links.map((l) => `${l.sourceId}>${l.targetId}${l.type === 'parent-ref' ? '^' : l.type === 'source-ref' ? '@' : ''}`).sort().join(' '),
     [links],
   );
   const ruleRoots = useMemo(() => rules.map((r) => r.zettelId), [rules]);
@@ -187,7 +188,7 @@ export function useMapData(): MapData {
     const parts: string[] = [];
     for (const [id, a] of assignments) {
       const slug = typeById.get(a.typeId)?.slug;
-      if (slug === CLUSTER_SLUG || slug === TRAIL_SLUG || roots.has(id)) parts.push(`${id}:${slug}`);
+      if (slug === CLUSTER_SLUG || slug === TRAIL_SLUG || slug === REFERENCE_SLUG || roots.has(id)) parts.push(`${id}:${slug}`);
     }
     return `${ruleRoots.join(' ')}|${parts.sort().join(' ')}`;
   }, [assignments, typeById, ruleRoots]);
@@ -226,7 +227,7 @@ export function useMapData(): MapData {
           for (const id of want) {
             const z = meta.get(id)!;
             const titles = parseLinks(bodies.get(id) ?? '')
-              .filter((l) => !l.isParentRef)
+              .filter((l) => !l.type)
               .map((l) => l.target.trim().toLowerCase());
             next.set(id, { version: versionOf(z), titles, fresh: !isBodyStale(z) });
           }
@@ -402,6 +403,11 @@ export function useMapData(): MapData {
           placeOf.set(id, { name: named ? titles.get(i.root!)! : c.title, color: color ?? LOOSE_COLOR });
         }
       }
+    }
+    // Referência não tem lugar no mapa: a busca mostra o que ela é.
+    for (const z of visible) {
+      const a = assignments.get(z.id);
+      if (a && typeById.get(a.typeId)?.slug === REFERENCE_SLUG) placeOf.set(z.id, { name: 'Referência', color: LOOSE_COLOR });
     }
     return { tabOf, colorOf, placeOf };
     // Os títulos entram pela assinatura do atlas.
