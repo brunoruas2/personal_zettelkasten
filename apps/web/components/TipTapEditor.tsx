@@ -34,7 +34,7 @@ import Suggestion, {
 } from '@tiptap/suggestion';
 import { PluginKey } from '@tiptap/pm/state';
 import type { Node as PMNode, Slice } from '@tiptap/pm/model';
-import { generateId, splitLinkTarget, type LinkType, type ZettelMeta as Zettel } from '@zettelkasten/core';
+import { generateId, isLinkClosedAhead, splitLinkTarget, type LinkType, type ZettelMeta as Zettel } from '@zettelkasten/core';
 import { PlantUmlBlock } from './PlantUmlBlock';
 import { MermaidBlock } from './MermaidBlock';
 import { useDiagramLayout } from '../lib/diagramLayout';
@@ -1171,7 +1171,11 @@ export const TipTapEditor = forwardRef<TipTapEditorHandle, Props>(
               // `allowSpaces` faz a query ir até o cursor: um `]` digitado à mão
               // (link já fechado) encerra a sugestão, senão o Enter seguinte
               // confirmaria "Criar «X]]»".
-              allow: ({ state, range }) => !state.doc.textBetween(range.from + 2, range.to).includes(']'),
+              // Cursor dentro de um link já fechado (clique para navegar, setas) também
+              // não sugere: trocar só até o cursor deixaria `[[Novo]]resto]]`.
+              allow: ({ state, range }) =>
+                !state.doc.textBetween(range.from + 2, range.to).includes(']') &&
+                !isLinkClosedAhead(state.doc.textBetween(range.to, state.doc.resolve(range.to).end(), undefined, '\n')),
               items: ({ query }) => {
                 const { target, type } = splitLinkTarget(query);
                 const raw = target.trim();

@@ -55,6 +55,14 @@ export function parseLinks(body: string): ParsedLink[] {
 }
 
 /**
+ * `after` = texto do bloco depois do cursor, que está dentro de um `[[`. O link já
+ * tem o `]]` dele adiante? Um `[` antes do `]]` é o começo de outro link.
+ */
+export function isLinkClosedAhead(after: string): boolean {
+  return /^[^[\]\n]*\]\]/.test(after);
+}
+
+/**
  * Detects if the cursor is inside an opening [[...
  * Returns the partial text typed so far, or null if not inside a link.
  */

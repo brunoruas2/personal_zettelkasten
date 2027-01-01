@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatLink, parseLinks, rewriteLinkTitle } from './LinkParser';
+import { formatLink, isLinkClosedAhead, parseLinks, rewriteLinkTitle } from './LinkParser';
 
 describe('rewriteLinkTitle', () => {
   it('reescreve link comum', () => {
@@ -48,4 +48,9 @@ describe('link de fonte', () => {
     for (const bad of ['', ' @ ', 'a]b', 'a|b']) expect(formatLink(bad)).toBeNull();
     expect(formatLink('X', undefined, 'a]b')).toBeNull();
   });
+});
+
+it('isLinkClosedAhead distingue link fechado de link em digitação', () => {
+  for (const closed of ['mas]]', ']]', 'mas|rótulo]] e mais']) expect(isLinkClosedAhead(closed)).toBe(true);
+  for (const open of ['', ' resto da linha', ' e [[Outro]]', ' ]', '\nlinha]]']) expect(isLinkClosedAhead(open)).toBe(false);
 });
