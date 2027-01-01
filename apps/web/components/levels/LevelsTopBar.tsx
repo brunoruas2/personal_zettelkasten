@@ -24,7 +24,7 @@ const SYNC: Record<SyncStatus, { text: string; color: string }> = {
 type Page = Level | 'refs';
 const PAGES: Page[] = ['focus', 'memory', 'map', 'refs'];
 const PAGE_LABEL: Record<Page, string> = { focus: 'FOCO', memory: 'MESA', map: 'MAPA', refs: 'REFS' };
-const PAGE_KEY: Record<Page, string> = { focus: '1', memory: '2', map: '3', refs: 'R' };
+const PAGE_KEY: Record<Page, string> = { focus: '1', memory: '2', map: '3', refs: '4' };
 
 /**
  * Barra de sistema do fluxo: marca ZK//OS, busca, nova nota,

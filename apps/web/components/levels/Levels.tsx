@@ -137,7 +137,7 @@ function LevelsInner() {
 
   const overlayOpen = !!search || !!modal || capture || palette || !!deleteMeta || !!exportId;
 
-  // Atalhos globais: Alt+B busca, Ctrl/⌘+K paleta, Alt+, configurações, Alt+Z zettel anterior, Alt+1/2/3 níveis, Alt+R referências.
+  // Atalhos globais: Alt+B busca, Ctrl/⌘+K paleta, Alt+, configurações, Alt+Z zettel anterior, Alt+1/2/3 níveis, Alt+4 referências.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
@@ -154,9 +154,9 @@ function LevelsInner() {
       } else if (e.altKey && e.code === 'Comma' && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
         setModal('settings');
-      } else if (e.altKey && e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.repeat) {
+      } else if (e.altKey && e.code === 'Digit4' && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
         e.preventDefault();
-        if (!overlayOpen) void actions.toggleRefs();
+        if (!overlayOpen && !e.repeat && !useRefsStore.getState().open) void actions.toggleRefs();
       } else if (e.altKey && e.code === 'KeyZ' && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.repeat) {
         const lv = useLevelsStore.getState();
         if (overlayOpen || useRefsStore.getState().open || lv.level !== 'focus' || lv.editing) return;
@@ -187,9 +187,9 @@ function LevelsInner() {
     { id: 'lv-focus', label: 'Ir para o Foco', keys: 'Alt+1', run: () => void actions.go('focus') },
     { id: 'lv-memory', label: 'Ir para a Mesa', keys: 'Alt+2', run: () => void actions.go('memory') },
     { id: 'lv-map', label: 'Ir para o Mapa', keys: 'Alt+3', run: () => void actions.go('map') },
+    { id: 'refs', label: 'Ir para as Referências', keys: 'Alt+4', run: () => void (useRefsStore.getState().open || actions.toggleRefs()) },
     ...(focusId ? [{ id: 'delete-focus', label: 'Apagar zettel em foco', run: () => void actions.requestDelete(focusId) }] : []),
     ...(focusId ? [{ id: 'export-focus', label: 'Exportar PDF do zettel em foco', run: () => void actions.requestExport(focusId) }] : []),
-    { id: 'refs', label: 'Referências', keys: 'Alt+R', run: () => void actions.toggleRefs() },
     { id: 'tags', label: 'Tags', run: () => setModal('tags') },
     { id: 'types', label: 'Tipos de zettel', run: () => setModal('types') },
     { id: 'settings', label: 'Configurações', keys: 'Alt+,', run: () => setModal('settings') },
