@@ -28,8 +28,11 @@ NOT_TOOLS = {
     "old_string", "new_string", "counts_progress", "user_only",
     "protected_sections", "links_to", "linked_from",
 }
-# Skills removidas pela change azm-skills-v2: as pastas não podem voltar.
-REMOVED_SKILLS = ("azm-captura", "azm-tutor", "azm-consolidar")
+# Skills removidas pelas changes azm-skills-v2 e azm-skills-v3: as pastas não podem voltar.
+REMOVED_SKILLS = (
+    "azm-captura", "azm-tutor", "azm-consolidar",
+    "azm-trilha", "azm-pratica", "azm-teste", "azm-organizar",
+)
 
 
 def load_tools(tools_dir: Path) -> set:

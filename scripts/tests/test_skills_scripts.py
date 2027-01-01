@@ -188,7 +188,7 @@ class InstallSkills(Base):
         self.assertIn("removeria (obsoleta)", out)
 
     def test_remove_so_obsoletas_conhecidas(self):
-        for name in ("azm-captura", "azm-tutor", "azm-consolidar", "azm-minha-skill", "outra"):
+        for name in (*install_skills.OBSOLETE, "azm-minha-skill", "outra"):
             (self.dest / name).mkdir(parents=True)
         rc, out, _ = self.run_main("--yes")
         self.assertEqual(rc, 0)

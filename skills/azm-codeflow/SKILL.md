@@ -13,7 +13,7 @@ Leia o código com as ferramentas de arquivo e Git do seu ambiente. Acesse a bas
 
 - Não peça aprovação para criar ou editar o diagrama: grave e relate.
 - Nunca renomeie nem apague zettel sem confirmação da pessoa.
-- Nunca edite `## Minha síntese` nem marque ou desfaça o nível `internalizado` (reservados à pessoa).
+- Nunca escreva a síntese da pessoa.
 - Nunca entregue a resposta de um exercício que a pessoa deve resolver.
 - Edite por trecho (`edit_zettel` com `old_string`/`new_string`); corpo inteiro só ao criar. O texto que a pessoa acrescentou fica.
 - Se o servidor recusar algo, relate a razão e não contorne.

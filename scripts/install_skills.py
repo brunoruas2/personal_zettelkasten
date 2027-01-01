@@ -76,8 +76,11 @@ TARGETS = {
 DEFAULT_AGENT = "claude"
 DEFAULT_HARNESS = "cli"
 
-# Skills removidas pela change azm-skills-v2: as únicas que o instalador apaga do destino.
-OBSOLETE = ("azm-captura", "azm-tutor", "azm-consolidar")
+# Skills removidas pelas changes azm-skills-v2 e azm-skills-v3: as únicas que o instalador apaga do destino.
+OBSOLETE = (
+    "azm-captura", "azm-tutor", "azm-consolidar",
+    "azm-trilha", "azm-pratica", "azm-teste", "azm-organizar",
+)
 
 
 def agents() -> list:
