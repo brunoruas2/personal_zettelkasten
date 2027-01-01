@@ -104,7 +104,7 @@ function growTrunk(count: number, seed: number, shape: number, road: boolean): {
         const r = TRUNK_GAP * (1 + hash2(seed, j, i * 17 + k) * 0.28);
         const x = q.x + Math.cos(a) * r;
         const y = q.y + Math.sin(a) * r;
-        // Na trilha, o capítulo seguinte fica perto do anterior.
+        // No hub, a nota seguinte fica perto da anterior.
         const v = relief(x, y) + (road ? hyp(x - prev.x, y - prev.y) * 0.9 : 0);
         if (v >= score || pts.some((p) => hyp(p.x - x, p.y - y) < TRUNK_GAP)) continue;
         score = v;
@@ -224,7 +224,7 @@ export function reconcileIsland(
   if (!stored || old.length === 0) {
     // Notas soltas formam um maciço; as demais têm feitio próprio.
     const shape = island.kind === 'loose' ? SHAPES.length - 1 : Math.floor(hash2(seed, 5, 3) * SHAPES.length);
-    const pts = growTrunk(island.trunk.length, seed, shape, island.kind === 'trail');
+    const pts = growTrunk(island.trunk.length, seed, shape, island.kind === 'hub');
     const cities: City[] = island.trunk.map((id, i) => ({ id, ...pts[i], deg: degree(id) }));
     relax(cities);
     const at = new Map(cities.map((c, i) => [c.id, i]));
@@ -246,7 +246,7 @@ export function reconcileIsland(
   const parentOf = new Map(island.children.map((c) => [c.id, c.parent]));
   for (const id of born) {
     let anchor = at.get(parentOf.get(id) ?? '');
-    // Sem pai na ilha: capítulo novo nasce ao lado do anterior já posicionado.
+    // Sem pai na ilha: nota nova nasce ao lado da anterior já posicionada.
     for (let i = island.trunk.indexOf(id) - 1; i >= 0 && anchor === undefined; i--) anchor = at.get(island.trunk[i]);
     at.set(id, cities.length);
     birth(cities, id, degree(id), anchor ?? 0, seed);

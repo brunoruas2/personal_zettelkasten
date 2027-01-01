@@ -231,7 +231,6 @@ export function TypesPanel({ embedded = false }: { embedded?: boolean }) {
                     <p className="truncate text-xs text-zinc-400">
                       {t.slug} · {n} {n === 1 ? 'zettel' : 'zettels'}
                       {t.levels.length > 0 && ` · ${t.levels.map((l) => l.emoji || l.label).join(' → ')}`}
-                      {t.countsProgress && ' · conta no progresso'}
                     </p>
                   </div>
                   <button type="button" className={smallBtn} onClick={() => startEdit(t)}>
@@ -446,16 +445,6 @@ export function TypesPanel({ embedded = false }: { embedded?: boolean }) {
               })}
             </ul>
           </div>
-
-          <label className="flex items-center gap-2 text-sm text-zinc-200">
-            <input
-              type="checkbox"
-              checked={draft.countsProgress}
-              onChange={(e) => patch({ countsProgress: e.target.checked })}
-              className="accent-[rgb(var(--color-brand))]"
-            />
-            Conta no progresso das trilhas
-          </label>
 
           {errors.length > 0 && (
             <ul className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-100">

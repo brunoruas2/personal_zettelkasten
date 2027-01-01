@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CLUSTER_SLUG, descendantChain, NO_CLUSTER, type ZettelMeta } from '@zettelkasten/core';
+import { CLUSTER_SLUG, descendantChain, HUB_SLUG, NO_CLUSTER, type ZettelMeta } from '@zettelkasten/core';
 import { useLevelsStore } from '../../store/useLevelsStore';
 import { useZettelStore } from '../../store/useZettelStore';
 import { useTypesStore } from '../../store/useTypesStore';
@@ -106,7 +106,7 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
   const hubs = useMemo(() => {
     const out: { id: string; title: string; count: number; nodes: number[] }[] = [];
     for (const [id, a] of assignments) {
-      if (typeById.get(a.typeId)?.slug !== 'hubnode' || !metaById.has(id)) continue;
+      if (typeById.get(a.typeId)?.slug !== HUB_SLUG || !metaById.has(id)) continue;
       const nodes = new Set<number>();
       for (const l of links) {
         if (l.sourceId !== id || l.type) continue;
@@ -520,7 +520,7 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
       : scene.ids.length === 0
         ? cluster.total > 0
           ? '> desenhando as ilhas…'
-          : '> cluster ainda sem trilhas nem notas'
+          : '> cluster ainda sem notas'
         : `> ${scene.ids.length} cidades · clique para abrir na mesa${cluster.omitted ? ` · ${cluster.omitted} notas antigas fora do mapa` : ''}`;
 
   return (
@@ -562,7 +562,7 @@ export function ConnectionMap({ onSelect }: { onSelect: (id: string) => void }) 
         <canvas
           ref={canvasRef}
           role="img"
-          aria-label="Mapa do cluster: cada ilha é uma trilha e cada cidade é um zettel. Use a busca, o painel de ilhas ou as abas da mesa para navegar pelo teclado."
+          aria-label="Mapa do cluster: cada ilha é uma hub note e cada cidade é um zettel. Use a busca, o painel de ilhas ou as abas da mesa para navegar pelo teclado."
           className="absolute inset-0 h-full w-full"
           style={{ touchAction: 'none', cursor: 'grab' }}
           onPointerDown={(e) => {

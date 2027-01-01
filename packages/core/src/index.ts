@@ -29,7 +29,6 @@ export * from './models/ZettelType';
 export * from './services/SectionParser';
 export * from './services/Codeflow';
 export * from './services/TypeRules';
-export * from './services/Maturity';
 export * from './services/DocumentBinarize';
 export * from './services/Conveyor';
 export * from './services/DescendantChain';

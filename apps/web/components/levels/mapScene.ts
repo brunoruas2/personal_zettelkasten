@@ -173,7 +173,7 @@ export function buildScene(cluster: ClusterView | undefined, links: Link[]): Sce
   };
 }
 
-/** Trajetos do tráfego: capítulos seguidos já estudados e pares de ilhas vizinhas. */
+/** Trajetos do tráfego: notas seguidas já estudadas e pares de ilhas vizinhas. */
 export interface Traffic {
   runs: { pts: [number, number][]; len: number }[];
   ships: { x: number; y: number; rx: number; ry: number; a: number }[];
@@ -182,7 +182,7 @@ export interface Traffic {
 export function buildTraffic(scene: Scene, studied: (city: number) => boolean): Traffic {
   const runs: Traffic['runs'] = [];
   for (const { view } of scene.islands) {
-    if (view.kind !== 'trail') continue;
+    if (view.kind !== 'hub') continue;
     let pts: [number, number][] = [];
     let len = 0;
     const close = () => {

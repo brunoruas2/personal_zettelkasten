@@ -285,7 +285,7 @@ go run ./cmd/createuser/main.go -username <nome> -password <senha> -role member
 ### Funcionalidades
 
 - Notas em Markdown com **wiki links** (`[[título da nota]]`) e autocomplete inline
-- **Mapa de conexões** — um arquipélago por cluster (Canvas 2D): cada trilha é uma ilha, cada nota
+- **Mapa de conexões** — um arquipélago por cluster (Canvas 2D): cada hub note é uma ilha, cada nota
   é uma cidade com área pelo número de conexões, e as ilhas crescem para fora conforme você escreve
 - **Offline-first** — as notas vivem no IndexedDB; o service worker pré-cacheia todas as
   rotas, então o cofre inteiro fica disponível sem rede

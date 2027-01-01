@@ -2,24 +2,23 @@ import type { Link } from '../models/Link';
 
 /**
  * Quem mora onde no Mapa: cluster (aba) → ilha → cidade. Função pura sobre o
- * índice, os links e a ordem das citações no corpo das trilhas. Cada zettel
+ * índice, os links e a ordem das citações no corpo dos hubs. Cada zettel
  * aparece uma vez: como aba, como nome de ilha ou como cidade. Referências não
  * aparecem, e link de fonte só escolhe a aba de quem não tem outro caminho.
  */
 
-/** Slugs do AZM com papel no mapa. */
+/** Slugs com papel no mapa. */
 export const CLUSTER_SLUG = 'cluster';
-export const TRAIL_SLUG = 'trilha';
+/** Hub note: dá nome a uma ilha com as notas que cita. */
+export const HUB_SLUG = 'hubnode';
 /** Livro, capítulo, artigo: alvo dos links `[[@fonte]]`, fora do Mapa. */
 export const REFERENCE_SLUG = 'referencia';
-/** Descendentes para uma nota fora de trilha ganhar ilha própria. */
+/** Descendentes para uma nota fora de hub ganhar ilha própria. */
 export const FAMILY_MIN = 7;
 /** Cidades por ilha de notas soltas (o relaxamento é quadrático). */
 export const LOOSE_MAX = 120;
 /** Notas soltas mapeadas na aba "Sem cluster". */
 export const UNCLUSTERED_MAX = 600;
-/** Citações para um capítulo valer como seção da trilha. */
-const SECTION_MIN = 3;
 /** Aba das notas sem cluster. */
 export const NO_CLUSTER = 'none';
 
@@ -34,7 +33,7 @@ export interface AtlasInput {
   order: Map<string, string[]>;
 }
 
-export type IslandKind = 'trail' | 'family' | 'loose';
+export type IslandKind = 'hub' | 'family' | 'loose';
 
 /** Cidade com pai na mesma ilha. */
 export interface AtlasChild {
@@ -43,12 +42,12 @@ export interface AtlasChild {
 }
 
 export interface AtlasIsland {
-  /** `i:<root>` para trilha e família; as soltas ganham a chave final em `splitLoose`. */
+  /** `i:<root>` para hub e família; as soltas ganham a chave final em `splitLoose`. */
   key: string;
   kind: IslandKind;
   /** Zettel que dá nome à ilha; `null` nas soltas. */
   root: string | null;
-  /** Cidades sem pai na ilha, em ordem (na trilha, a estrada). */
+  /** Cidades sem pai na ilha, em ordem (no hub, a estrada). */
   trunk: string[];
   /** Filhos em ordem de nascimento: o pai sempre vem antes. */
   children: AtlasChild[];
@@ -67,7 +66,7 @@ export interface Atlas {
   clusters: AtlasCluster[];
   /** Conexões distintas de cada zettel, em qualquer direção e ilha. */
   degree: Map<string, number>;
-  /** Zettels cuja ordem no corpo importa (trilhas e as seções delas). */
+  /** Zettels cuja ordem no corpo importa (hubs). */
   ordered: string[];
 }
 
@@ -135,8 +134,8 @@ export function buildAtlas({ zettels, links, typeOf, ruleRoots, order }: AtlasIn
 
   const clusterIds = new Set(ids.filter((id) => typeOf(id) === CLUSTER_SLUG));
   for (const id of ruleRoots) if (near.has(id) && typeOf(id) === undefined) clusterIds.add(id);
-  const isTrail = (id: string) => typeOf(id) === TRAIL_SLUG;
-  const trails = ids.filter(isTrail);
+  const isHub = (id: string) => typeOf(id) === HUB_SLUG;
+  const hubs = ids.filter(isHub);
 
   /** Citações de um zettel na ordem do corpo (as que faltarem nela, por título). */
   const cited = (id: string): string[] => {
@@ -148,7 +147,7 @@ export function buildAtlas({ zettels, links, typeOf, ruleRoots, order }: AtlasIn
     return first.concat(rest);
   };
 
-  // `depth` existe = já tem lugar. Clusters e trilhas são âncoras.
+  // `depth` existe = já tem lugar. Clusters e hubs são âncoras.
   const parentOf = new Map<string, string>();
   const depth = new Map<string, number>();
   const free = (id: string) => !depth.has(id);
@@ -157,35 +156,17 @@ export function buildAtlas({ zettels, links, typeOf, ruleRoots, order }: AtlasIn
     depth.set(id, depth.get(parent)! + 1);
   };
   for (const c of clusterIds) depth.set(c, 0);
-  for (const t of trails) depth.set(t, 1);
+  for (const t of hubs) depth.set(t, 1);
 
-  // Capítulos. Nota que declara outra trilha como pai fica com a declarada.
+  // Notas citadas pelo hub. A que declara outro hub como pai fica com o declarado.
   const trunkOf = new Map<string, string[]>();
-  const ordered: string[] = [];
   const belongs = (t: string, id: string) => {
     const p = parents.get(id) ?? [];
-    return p.includes(t) || !p.some((x) => x !== t && isTrail(x));
+    return p.includes(t) || !p.some((x) => x !== t && isHub(x));
   };
-  for (const t of trails) {
-    ordered.push(t);
-    const direct = cited(t).filter((id) => free(id) && belongs(t, id));
-    const listed = new Set(direct);
-    const own = (s: string) => cited(s).filter((id) => free(id) && !listed.has(id) && belongs(t, id));
-    // Trilha organizada por hub notes: a estrada entra em cada uma. Um capítulo
-    // isolado dividido em conceitos não é seção: os conceitos ficam em volta dele.
-    const sections = new Set(direct.filter((s) => own(s).length >= SECTION_MIN));
-    const split = sections.size * 2 > direct.length;
-    const trunk: string[] = [];
-    const add = (id: string) => {
-      trunk.push(id);
-      place(id, t);
-    };
-    for (const id of direct) {
-      add(id);
-      if (!split || !sections.has(id)) continue;
-      ordered.push(id);
-      own(id).forEach(add);
-    }
+  for (const t of hubs) {
+    const trunk = cited(t).filter((id) => free(id) && belongs(t, id));
+    for (const id of trunk) place(id, t);
     trunkOf.set(t, trunk);
   }
 
@@ -250,7 +231,7 @@ export function buildAtlas({ zettels, links, typeOf, ruleRoots, order }: AtlasIn
     }
   }
 
-  // Trilha → cluster: pela cadeia de pais; senão o mais perto por qualquer link.
+  // Hub → cluster: pela cadeia de pais; senão o mais perto por qualquer link.
   const homeOf = (t: string): string => nearestCluster(t, clusterIds, parents, near);
 
   const childrenOf = new Map<string, string[]>();
@@ -258,7 +239,7 @@ export function buildAtlas({ zettels, links, typeOf, ruleRoots, order }: AtlasIn
   /** Notas sem dono: topo da aba "Sem cluster". */
   const tops: string[] = [];
   for (const id of ids) {
-    if (clusterIds.has(id) || isTrail(id) || inTrunk.has(id)) continue;
+    if (clusterIds.has(id) || isHub(id) || inTrunk.has(id)) continue;
     const p = parentOf.get(id) ?? up.get(id);
     if (p === undefined) tops.push(id);
     else append(childrenOf, p, id);
@@ -281,10 +262,10 @@ export function buildAtlas({ zettels, links, typeOf, ruleRoots, order }: AtlasIn
     let small: { id: string; sub: AtlasChild[] }[] = [];
     let omitted = 0;
     for (const t of own) {
-      // Filha da trilha que o corpo não cita entra depois dos capítulos.
+      // Filha do hub que o corpo não cita entra depois das citadas.
       const trunk = trunkOf.get(t)!.concat(childrenOf.get(t) ?? []);
-      if (trunk.length) islands.push({ key: `i:${t}`, kind: 'trail', root: t, trunk, children: below(trunk) });
-      // Trilha ainda sem capítulo: uma cidade, até ganhar o primeiro.
+      if (trunk.length) islands.push({ key: `i:${t}`, kind: 'hub', root: t, trunk, children: below(trunk) });
+      // Hub sem nota própria: uma cidade, até ganhar a primeira.
       else small.push({ id: t, sub: [] });
     }
     for (const id of top) {
@@ -363,15 +344,15 @@ export function buildAtlas({ zettels, links, typeOf, ruleRoots, order }: AtlasIn
   orphans.sort(byText);
   const topsOf = (c: string) => (childrenOf.get(c) ?? []).concat(adopted.get(c) ?? []).sort(byText);
 
-  const trailsOf = new Map<string, string[]>();
-  for (const t of trails) append(trailsOf, homeOf(t), t);
+  const hubsOf = new Map<string, string[]>();
+  for (const t of hubs) append(hubsOf, homeOf(t), t);
   const clusters = [...clusterIds]
     .sort((a, b) => title.get(a)!.localeCompare(title.get(b)!, 'pt-BR') || byText(a, b))
-    .map((c) => build(c, topsOf(c), trailsOf.get(c) ?? []));
-  const rest = build(NO_CLUSTER, orphans, trailsOf.get(NO_CLUSTER) ?? []);
+    .map((c) => build(c, topsOf(c), hubsOf.get(c) ?? []));
+  const rest = build(NO_CLUSTER, orphans, hubsOf.get(NO_CLUSTER) ?? []);
   if (rest.islands.length) clusters.push(rest);
 
-  return { clusters, degree: new Map(ids.map((id) => [id, deg(id)])), ordered };
+  return { clusters, degree: new Map(ids.map((id) => [id, deg(id)])), ordered: hubs };
 }
 
 /**

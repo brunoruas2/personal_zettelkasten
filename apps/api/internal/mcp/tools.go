@@ -90,7 +90,7 @@ func (t *tools) register(s *sdk.Server) {
 	}, t.tags)
 	sdk.AddTool(s, &sdk.Tool{
 		Name:        "list_types",
-		Description: "Lista os tipos de zettel cadastrados pelo usuário: slug, nome, seções protegidas (só o usuário as escreve), se contam no progresso das trilhas e a escada de níveis (chave, rótulo, emoji, user_only = só o usuário marca). Chame antes de atribuir um tipo.",
+		Description: "Lista os tipos de zettel cadastrados pelo usuário: slug, nome, seções protegidas (só o usuário as escreve) e a escada de níveis (chave, rótulo, emoji, user_only = só o usuário marca). Chame antes de atribuir um tipo.",
 		Annotations: readOnly("Tipos de zettel"),
 	}, t.listTypes)
 	sdk.AddTool(s, &sdk.Tool{
@@ -98,11 +98,6 @@ func (t *tools) register(s *sdk.Server) {
 		Description: "Atribui tipo e nível a um zettel (type vazio remove o tipo). Trocar de tipo limpa o nível, salvo se level vier; no mesmo tipo, level vazio mantém o atual. Níveis user_only só o usuário marca ou desfaz. Não altera o corpo.",
 		Annotations: writes("Atribuir tipo", false, true),
 	}, t.setType)
-	sdk.AddTool(s, &sdk.Tool{
-		Name:        "trail_progress",
-		Description: "Progresso de uma trilha, medido só pelo estado dos conteúdos que ela cita (tipos que contam no progresso): contagem por nível, total e lista na ordem do corpo. Testes, fontes, práticas, zettels sem tipo e links de pai ficam de fora.",
-		Annotations: readOnly("Progresso da trilha"),
-	}, t.trailProgress)
 	sdk.AddTool(s, &sdk.Tool{
 		Name:        "read_drawing",
 		Description: "Lê um desenho (referenciado no corpo como ![](zk:draw/<id>)): resumo da cena (tipo, traços, cores, área) e o SVG de preview.",

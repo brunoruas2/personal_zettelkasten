@@ -11,14 +11,14 @@ import (
 
 const mcpTemplate = "## Captura\n\n## Minha síntese\n\n## Testes\n"
 
-// seedTypes cadastra Conteúdo (conta no progresso, síntese protegida, 3 níveis,
-// o último só do usuário), Fonte e Teste (sem níveis, não contam).
+// seedTypes cadastra Conteúdo (síntese protegida, 3 níveis,
+// o último só do usuário), Fonte e Teste (sem níveis).
 func (e *env) seedTypes(t *testing.T) {
 	t.Helper()
 	_, err := e.trepo.Upsert(e.userA, []types.Type{
 		{
 			ID: "tc", Name: "Conteúdo", Slug: "conteudo", Icon: "📘", Color: "#a78bfa", Template: mcpTemplate,
-			ProtectedSections: []string{"Minha síntese"}, CountsProgress: true, UpdatedAt: 1,
+			ProtectedSections: []string{"Minha síntese"}, UpdatedAt: 1,
 			Levels: []types.Level{
 				{Key: "semente", Label: "Semente", Emoji: "🤖"},
 				{Key: "testado", Label: "Testado", Emoji: "💾"},
@@ -65,7 +65,6 @@ func TestListTypes(t *testing.T) {
 	var out struct {
 		Types []struct {
 			Slug              string   `json:"slug"`
-			CountsProgress    bool     `json:"counts_progress"`
 			ProtectedSections []string `json:"protected_sections"`
 			Levels            []struct {
 				Key      string `json:"key"`
@@ -83,7 +82,7 @@ func TestListTypes(t *testing.T) {
 			c = x
 		}
 	}
-	if c.Slug != "conteudo" || !c.CountsProgress || len(c.Levels) != 3 || !c.Levels[2].UserOnly || c.ProtectedSections[0] != "Minha síntese" {
+	if c.Slug != "conteudo" || len(c.Levels) != 3 || !c.Levels[2].UserOnly || c.ProtectedSections[0] != "Minha síntese" {
 		t.Fatalf("conteudo: %+v", c)
 	}
 	if strings.Contains(text, "## Captura") {
@@ -239,115 +238,6 @@ func TestSearchAndRecentFilterByTypeAndLevel(t *testing.T) {
 	}
 }
 
-func TestTrailProgress(t *testing.T) {
-	e := newEnv(t, nil)
-	e.seedTypes(t)
-	e.typed(t, "Índices", "conteudo", "semente", "x")
-	e.typed(t, "JOIN", "conteudo", "testado", "x")
-	e.typed(t, "Normalização", "conteudo", "semente", "x")
-	e.typed(t, "SQL Antipatterns", "fonte", "", "x")
-	e.typed(t, "Teste — SQL", "teste", "", "x")
-	e.mk(t, "Sem tipo", "x")
-	e.mk(t, "Curso", "x") // será o pai da trilha
-	e.typed(t, "Livro", "conteudo", "semente", "x") // citado só como fonte
-	// Ordem do corpo: JOIN, Índices, Normalização; o resto não conta.
-	trail := e.typed(t, "Estudar SQL", "", "", "[[^Curso]]\n[[JOIN]] depois [[Índices]] e [[SQL Antipatterns]], [[Teste — SQL]], [[Sem tipo]], [[Normalização]], [[@Livro]]")
-	cs := e.connect(t, e.keyA)
-
-	res, text := call(t, cs, "trail_progress", map[string]any{"id": trail})
-	if res.IsError {
-		t.Fatalf("trail_progress: %s", text)
-	}
-	var out struct {
-		Total  int `json:"total"`
-		Counts []struct {
-			Key   string `json:"key"`
-			Count int    `json:"count"`
-		} `json:"counts"`
-		Items []struct {
-			Title string `json:"title"`
-			Type  string `json:"type"`
-			Level string `json:"level"`
-		} `json:"items"`
-	}
-	structured(t, res, &out)
-	if out.Total != 3 {
-		t.Fatalf("total = %d, queria 3: %s", out.Total, text)
-	}
-	// Escada na ordem, com zero no nível sem zettels.
-	want := []struct {
-		key string
-		n   int
-	}{{"semente", 2}, {"testado", 1}, {"consolidado", 0}}
-	if len(out.Counts) != len(want) {
-		t.Fatalf("counts: %+v", out.Counts)
-	}
-	for i, w := range want {
-		if out.Counts[i].Key != w.key || out.Counts[i].Count != w.n {
-			t.Fatalf("counts[%d] = %+v, queria %v", i, out.Counts[i], w)
-		}
-	}
-	// Ordem do corpo; Teste, Fonte, sem tipo e o link de pai ficam fora.
-	titles := []string{}
-	for _, it := range out.Items {
-		titles = append(titles, it.Title)
-		if it.Type != "conteudo" {
-			t.Fatalf("só conteúdo conta: %+v", it)
-		}
-	}
-	if strings.Join(titles, "|") != "JOIN|Índices|Normalização" {
-		t.Fatalf("ordem: %v", titles)
-	}
-
-	// Por título.
-	if res, text = call(t, cs, "trail_progress", map[string]any{"title": "estudar sql"}); res.IsError {
-		t.Fatalf("por título: %s", text)
-	}
-	// Trilha sem conteúdo.
-	empty := e.mk(t, "Vazia", "só [[Sem tipo]]")
-	res, text = call(t, cs, "trail_progress", map[string]any{"id": empty})
-	structured(t, res, &out)
-	if res.IsError || out.Total != 0 || len(out.Items) != 0 || !strings.Contains(text, "nenhum conteúdo") {
-		t.Fatalf("trilha sem conteúdo: %v %+v %s", res.IsError, out, text)
-	}
-	// Sem id nem título.
-	if res, _ = call(t, cs, "trail_progress", map[string]any{}); !res.IsError {
-		t.Fatal("sem id nem título devia ser erro")
-	}
-}
-
-func TestTrailProgressComVariosTiposAgrupaPorTipoENivel(t *testing.T) {
-	e := newEnv(t, nil)
-	e.seedTypes(t)
-	// Segundo tipo que também conta, com escada própria.
-	if _, err := e.trepo.Upsert(e.userA, []types.Type{{
-		ID: "tp", Name: "Prática", Slug: "pratica", Icon: "🛠️", Color: "#f87171", CountsProgress: true, UpdatedAt: 1,
-		Levels: []types.Level{{Key: "feito", Label: "Feito"}},
-	}}, 20); err != nil {
-		t.Fatal(err)
-	}
-	e.typed(t, "A", "conteudo", "semente", "x")
-	e.typed(t, "B", "pratica", "feito", "x")
-	trail := e.mk(t, "Trilha mista", "[[A]] [[B]]")
-	cs := e.connect(t, e.keyA)
-
-	res, _ := call(t, cs, "trail_progress", map[string]any{"id": trail})
-	var out struct {
-		Counts []struct {
-			Key   string `json:"key"`
-			Count int    `json:"count"`
-		} `json:"counts"`
-	}
-	structured(t, res, &out)
-	keys := map[string]int{}
-	for _, c := range out.Counts {
-		keys[c.Key] = c.Count
-	}
-	if keys["conteudo:semente"] != 1 || keys["pratica:feito"] != 1 {
-		t.Fatalf("chaves tipo:nível: %+v", out.Counts)
-	}
-}
-
 func TestTypesIsolationBetweenUsers(t *testing.T) {
 	e := newEnv(t, nil)
 	e.seedTypes(t)
@@ -360,9 +250,6 @@ func TestTypesIsolationBetweenUsers(t *testing.T) {
 	res, text := call(t, other, "list_types", nil)
 	if res.IsError || !strings.Contains(text, "Nenhum tipo") {
 		t.Fatalf("outro usuário viu os tipos: %s", text)
-	}
-	if res, _ := call(t, other, "trail_progress", map[string]any{"id": id}); !res.IsError {
-		t.Fatal("trail_progress de zettel alheio devia ser erro")
 	}
 }
 

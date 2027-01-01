@@ -53,7 +53,7 @@ Template do Conteúdo (literal):
 
 ## Contornos vigentes até o bloco 2
 
-As tools `trail_progress` e `log_test_session` ainda seguem o desenho antigo; as skills **não as usam**:
+A tool `log_test_session` ainda segue o desenho antigo; as skills **não a usam**:
 
 - **Andamento:** a `azm-sessao` desce trilha → capítulo → conceitos com `read_zettel` e `get_links`, lendo tipo e nível de cada zettel.
 - **Registro de teste:** `create_zettel` (`type: teste`, título temporal) mais `edit_zettel` em `## Testes` de cada conceito.

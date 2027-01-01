@@ -20,29 +20,39 @@ const cities = (a: ReturnType<typeof run>) =>
   a.clusters.flatMap((c) => c.islands.flatMap((i) => i.trunk.concat(i.children.map((k) => k.id))));
 
 describe('buildAtlas', () => {
-  it('segue a ordem do corpo da trilha', () => {
-    const a = run([up('t', 'c'), link('t', 'a'), link('t', 'b'), link('t', 'z')], { c: 'cluster', t: 'trilha' }, {
+  it('segue a ordem do corpo do hub', () => {
+    const a = run([up('t', 'c'), link('t', 'a'), link('t', 'b'), link('t', 'z')], { c: 'cluster', t: 'hubnode' }, {
       order: new Map([['t', ['z', 'a', 'b']]]),
     });
     expect(a.clusters).toHaveLength(1);
-    expect(a.clusters[0].islands[0]).toMatchObject({ key: 'i:t', kind: 'trail', trunk: ['z', 'a', 'b'] });
+    expect(a.clusters[0].islands[0]).toMatchObject({ key: 'i:t', kind: 'hub', trunk: ['z', 'a', 'b'] });
   });
 
-  it('entra nas hub notes quando a trilha só cita hub notes', () => {
-    const links = [up('t', 'c'), link('t', 'h1'), link('t', 'h2')];
-    for (const h of ['h1', 'h2']) for (const n of [1, 2, 3]) links.push(link(h, `${h}-${n}`), up(`${h}-${n}`, h));
-    links.push(up('docker', 'h1'));
-    const a = run(links, { c: 'cluster', t: 'trilha', h1: 'hubnode', h2: 'hubnode' });
-    const i = a.clusters[0].islands[0];
-    expect(i.trunk).toEqual(['h1', 'h1-1', 'h1-2', 'h1-3', 'h2', 'h2-1', 'h2-2', 'h2-3']);
-    expect(i.children).toEqual([{ id: 'docker', parent: 'h1' }]);
-    expect(a.ordered).toEqual(['t', 'h1', 'h2']);
+  it('hub citado por outro hub tem a própria ilha', () => {
+    const links = [up('h0', 'c'), link('h0', 'h1'), link('h0', 'x'), up('h1', 'h0'), link('h1', 'y')];
+    const a = run(links, { c: 'cluster', h0: 'hubnode', h1: 'hubnode' });
+    expect(a.clusters[0].islands.map((i) => [i.key, i.trunk])).toEqual([['i:h0', ['x']], ['i:h1', ['y']]]);
+    expect(a.ordered).toEqual(['h0', 'h1']);
   });
 
-  it('capítulo dividido em conceitos não vira seção', () => {
+  it('nota em dois hubs mora no que ela declara; senão, no mais antigo', () => {
+    const links = [up('h1', 'c'), up('h2', 'c')];
+    for (const h of ['h1', 'h2']) links.push(link(h, 'x'), link(h, 'y'));
+    links.push(up('x', 'h2'));
+    const a = run(links, { c: 'cluster', h1: 'hubnode', h2: 'hubnode' });
+    expect(a.clusters[0].islands.map((i) => [i.key, i.trunk])).toEqual([['i:h1', ['y']], ['i:h2', ['x']]]);
+  });
+
+  it('o tipo trilha não tem papel especial', () => {
+    const a = run([up('t', 'c'), link('t', 'a')], { c: 'cluster', t: 'trilha' });
+    expect(a.clusters[0].islands.map((i) => i.kind)).toEqual(['loose']);
+    expect(a.ordered).toEqual([]);
+  });
+
+  it('nota citada pelo hub guarda as filhas em volta dela', () => {
     const links = [up('t', 'c'), link('t', 'a'), link('t', 'b'), link('t', 'd')];
     for (const n of [1, 2, 3]) links.push(link('a', `k${n}`), up(`k${n}`, 'a'));
-    const i = run(links, { c: 'cluster', t: 'trilha' }).clusters[0].islands[0];
+    const i = run(links, { c: 'cluster', t: 'hubnode' }).clusters[0].islands[0];
     expect(i.trunk).toEqual(['a', 'b', 'd']);
     expect(i.children.map((k) => k.parent)).toEqual(['a', 'a', 'a']);
   });
@@ -54,7 +64,7 @@ describe('buildAtlas', () => {
     expect(a.clusters[0].islands.map((i) => [i.key, i.kind, i.trunk.length])).toEqual([['i:cifras', 'family', 9]]);
   });
 
-  it('família pequena fica em "Sem trilha"', () => {
+  it('família pequena fica em "Soltas"', () => {
     const a = run([up('x', 'c'), up('y', 'x')], { c: 'cluster' });
     expect(a.clusters[0].islands).toEqual([
       { key: 'l:c', kind: 'loose', root: null, trunk: ['x'], children: [{ id: 'y', parent: 'x' }] },
@@ -72,7 +82,7 @@ describe('buildAtlas', () => {
       const t = (n * 7919 + 13) % 300;
       links.push(n % 3 ? link(`n${n}`, `n${t % n}`) : up(`n${n}`, `n${t}`));
     }
-    const a = run(links, { n1: 'cluster', n2: 'cluster', n3: 'trilha', n4: 'trilha' }, {}, ['solta']);
+    const a = run(links, { n1: 'cluster', n2: 'cluster', n3: 'hubnode', n4: 'hubnode' }, {}, ['solta']);
     const names = a.clusters.flatMap((c) => [c.id, ...c.islands.map((i) => i.root)]).filter((x) => x && x !== NO_CLUSTER);
     const seen = cities(a).concat(names as string[]).sort();
     const ids = [...new Set(links.flatMap((l) => [l.sourceId, l.targetId]).concat('solta'))].sort();
@@ -95,14 +105,14 @@ describe('buildAtlas', () => {
     expect(run(links, { r: 'conteudo' }, { ruleRoots: ['r'] }).clusters.map((c) => c.id)).toEqual([NO_CLUSTER]);
   });
 
-  it('trilha dentro de coleção sobe até o cluster', () => {
-    const a = run([up('t', 'col'), up('col', 'c'), link('t', 'x')], { c: 'cluster', t: 'trilha' });
+  it('hub dentro de coleção sobe até o cluster', () => {
+    const a = run([up('t', 'col'), up('col', 'c'), link('t', 'x')], { c: 'cluster', t: 'hubnode' });
     expect(a.clusters).toHaveLength(1);
     expect(a.clusters[0].islands.map((i) => i.key)).toEqual(['i:t', 'l:c']);
   });
 
-  it('trilha sem capítulo aparece como cidade solta', () => {
-    const a = run([up('t', 'c')], { c: 'cluster', t: 'trilha' });
+  it('hub sem nota aparece como cidade solta', () => {
+    const a = run([up('t', 'c')], { c: 'cluster', t: 'hubnode' });
     expect(a.clusters[0].islands).toEqual([{ key: 'l:c', kind: 'loose', root: null, trunk: ['t'], children: [] }]);
   });
 
@@ -129,9 +139,9 @@ describe('splitLoose', () => {
 
 describe('fontes e referências', () => {
   const src = (s: string, t: string): Link => ({ sourceId: s, targetId: t, type: 'source-ref' });
-  // livro → trilha → cluster, como o SICP: a trilha cita o livro com link comum.
+  // livro → hub → cluster: o hub cita o livro com link comum.
   const book = [up('t', 'cc'), link('t', 'livro'), up('livro', 't'), link('livro', 'cap'), up('cap', 'livro')];
-  const types = { cc: 'cluster', zz: 'cluster', t: 'trilha', livro: 'referencia', cap: 'referencia' };
+  const types = { cc: 'cluster', zz: 'cluster', t: 'hubnode', livro: 'referencia', cap: 'referencia' };
   const family = Array.from({ length: 7 }, (_, n) => up(`f${n}`, 'raiz'));
   const tab = (a: ReturnType<typeof run>, id: string) => a.clusters.find((c) => c.id === id)!;
 
@@ -148,7 +158,7 @@ describe('fontes e referências', () => {
     expect(tab(a, NO_CLUSTER)).toBeUndefined();
   });
 
-  it('átomo só com fonte fica em "Sem trilha" do cluster dela', () => {
+  it('átomo só com fonte fica em "Soltas" do cluster dela', () => {
     const a = run([...book, src('atomo', 'cap')], types);
     expect(tab(a, 'cc').islands.find((i) => i.kind === 'loose')!.trunk).toContain('atomo');
     expect(a.degree.get('atomo')).toBe(0);
@@ -168,7 +178,7 @@ describe('fontes e referências', () => {
 
   it('fonte que não é referência mantém lugar e tamanho', () => {
     const base = [up('t', 'cc'), link('t', 'cap2'), link('t', 'cap3')];
-    const ty = { cc: 'cluster', t: 'trilha' };
+    const ty = { cc: 'cluster', t: 'hubnode' };
     const before = run(base, ty);
     const after = run([...base, ...Array.from({ length: 20 }, (_, n) => src(`a${n}`, 'cap2'))], ty);
     expect(after.degree.get('cap2')).toBe(before.degree.get('cap2'));

@@ -187,11 +187,11 @@ export function islandGeometry(key: string, cities: City[]): IslandGeometry {
   };
 }
 
-/** Estrada (capítulos em ordem) e ruas (pai → filho). */
+/** Estrada (notas do hub em ordem) e ruas (pai → filho). */
 export function islandRoads(island: Pick<AtlasIsland, 'kind' | 'trunk' | 'children'>, cities: City[]): string {
   const at = new Map(cities.map((c) => [c.id, `${c.x.toFixed(1)} ${c.y.toFixed(1)}`]));
   let d = '';
-  if (island.kind === 'trail') {
+  if (island.kind === 'hub') {
     const pts = island.trunk.map((id) => at.get(id)).filter((p) => p !== undefined);
     if (pts.length > 1) d += `M${pts.join('L')}`;
   }

@@ -13,7 +13,7 @@ import { tint } from './mapDraw';
 /** Espera as mudanças seguidas (autosave, agente em lote) antes de aparecer. */
 const SETTLE_MS = 1_500;
 const SHOW_MS = 12_000;
-/** Filhos a partir dos quais o aviso sugere uma trilha própria. */
+/** Filhos a partir dos quais o aviso sugere virar hub note. */
 const SUGGEST_AT = 30;
 const CLOSE_UP = 1.3;
 
@@ -71,7 +71,7 @@ function Card({ growth: g, onClose }: { growth: Growth; onClose: () => void }) {
   const titleOf = (id: string) => short(zettels.find((z) => z.id === id)?.title.trim() || 'Sem título');
 
   const r = useMemo(() => report(g), [g]);
-  const islandName = (root: string | null) => (root ? titleOf(root) : 'Sem trilha');
+  const islandName = (root: string | null) => (root ? titleOf(root) : 'Soltas');
   const name = islandName(g.island.root);
 
   /** Quem entrou, num texto por tipo de chegada. */
@@ -109,7 +109,7 @@ function Card({ growth: g, onClose }: { growth: Growth; onClose: () => void }) {
       lines.push(`${plural(r.pushed, 'cidade empurrada', 'cidades empurradas')}, no máximo ${r.far.toLocaleString('pt-BR')} cidade de distância.`);
     }
   }
-  if (r.gained && r.kids >= SUGGEST_AT) lines.push(`Com ${r.kids} filhos, ela já pode virar uma trilha. A decisão é sua.`);
+  if (r.gained && r.kids >= SUGGEST_AT) lines.push(`Com ${r.kids} filhos, ela já pode virar uma hub note. A decisão é sua.`);
 
   const look = () => {
     const id = g.born[0] ?? r.main ?? g.after[0]?.id;

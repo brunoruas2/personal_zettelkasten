@@ -13,7 +13,7 @@ import {
   reconcileIsland,
   splitLoose,
   toIslandData,
-  TRAIL_SLUG,
+  HUB_SLUG,
   type Atlas,
   type AtlasChild,
   type AtlasCluster,
@@ -61,7 +61,7 @@ export interface ClusterView {
 
 /**
  * Dados do Mapa: um arquipélago por cluster. O atlas (quem mora onde) só é
- * refeito quando ids, títulos, links, tipos, regras ou a ordem dos capítulos
+ * refeito quando ids, títulos, links, tipos, regras ou a ordem nos hubs
  * mudam. As posições vêm das ilhas gravadas.
  */
 export interface MapData {
@@ -84,7 +84,7 @@ export interface Place {
 /** Cores das ilhas sem regra. Sem ciano, âmbar nem magenta: são reservadas. */
 const ISLAND_COLORS = ['#39ff88', '#b18cff', '#5aa2ff', '#ff6b6b', '#c3f53c', '#e8d9a0', '#8f9bff', '#4fd1a5'];
 const LOOSE_COLOR = '#7fb0c0';
-const LOOSE_TITLE = 'Sem trilha';
+const LOOSE_TITLE = 'Soltas';
 const LABEL_CHARS = 28;
 
 function idle(): Promise<void> {
@@ -110,7 +110,7 @@ function islandsOf(cluster: AtlasCluster, get: (key: string) => MapIslandData | 
 
 const labelHalf = (title: string) => Math.max(60, Math.min(LABEL_CHARS, title.length) * 5.5 + 24);
 
-/** Citações do corpo de uma trilha, na ordem, com a versão do corpo lido. */
+/** Citações do corpo de um hub, na ordem, com a versão do corpo lido. */
 interface Cited {
   version: string;
   titles: string[];
@@ -158,7 +158,7 @@ export function useMapData(): MapData {
     return zettels.filter((z) => !z.tags.some((t) => excluded.has(t)));
   }, [zettels, excludedTags]);
 
-  // --- ordem dos capítulos: vem do corpo das trilhas ---
+  // --- ordem da estrada: vem do corpo dos hubs ---
   const [cited, setCited] = useState<Map<string, Cited>>(() => new Map());
   const idByTitle = useMemo(() => {
     const m = new Map<string, string>();
@@ -188,7 +188,7 @@ export function useMapData(): MapData {
     const parts: string[] = [];
     for (const [id, a] of assignments) {
       const slug = typeById.get(a.typeId)?.slug;
-      if (slug === CLUSTER_SLUG || slug === TRAIL_SLUG || slug === REFERENCE_SLUG || roots.has(id)) parts.push(`${id}:${slug}`);
+      if (slug === CLUSTER_SLUG || slug === HUB_SLUG || slug === REFERENCE_SLUG || roots.has(id)) parts.push(`${id}:${slug}`);
     }
     return `${ruleRoots.join(' ')}|${parts.sort().join(' ')}`;
   }, [assignments, typeById, ruleRoots]);
@@ -210,7 +210,6 @@ export function useMapData(): MapData {
     [idsKey, linksKey, typesKey, orderKey],
   );
 
-  // As seções de uma trilha só aparecem depois de lida a trilha: duas passadas.
   useEffect(() => {
     if (!ready) return;
     const meta = new Map(zettels.map((z) => [z.id, z]));
@@ -241,7 +240,7 @@ export function useMapData(): MapData {
   }, [ready, atlas, zettels, cited]);
 
   // --- reconciliação: cidade que nasceu, sumiu ou cresceu ---
-  /** Ilhas geradas sem a ordem dos capítulos (corpo não baixado): só em memória. */
+  /** Ilhas geradas sem a ordem da estrada (corpo não baixado): só em memória. */
   const [drafts, setDrafts] = useState<Map<string, MapIslandData>>(() => new Map());
 
   useEffect(() => {
@@ -253,9 +252,9 @@ export function useMapData(): MapData {
     const metas = new Map(zettels.map((z) => [z.id, z]));
     const ordered = new Set(atlas.ordered);
     const degree = (id: string) => atlas.degree.get(id) ?? 0;
-    /** Situação da ordem dos capítulos desta ilha. */
+    /** Situação da ordem da estrada desta ilha. */
     const orderOf = (i: AtlasIsland): 'loading' | 'fresh' | 'stale' => {
-      if (i.kind !== 'trail') return 'fresh';
+      if (i.kind !== 'hub') return 'fresh';
       let all: 'fresh' | 'stale' = 'fresh';
       for (const id of [i.root!, ...i.trunk]) {
         if (!ordered.has(id)) continue;

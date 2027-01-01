@@ -15,7 +15,7 @@ import {
   type IslandBody,
 } from './IslandLayout';
 
-const make = (n: number, kind: AtlasIsland['kind'] = 'trail', key = 'i:t'): AtlasIsland => ({
+const make = (n: number, kind: AtlasIsland['kind'] = 'hub', key = 'i:t'): AtlasIsland => ({
   key,
   kind,
   root: 't',
@@ -105,7 +105,7 @@ describe('geometria e arquipélago', () => {
   it('ilhas não se tocam, nem depois de uma encostar na outra', () => {
     const bodies: IslandBody[] = [];
     for (let k = 0; k < 6; k++) {
-      const { cities } = reconcileIsland(make(10 + k * 6, 'trail', `i:${k}`), () => 2, null);
+      const { cities } = reconcileIsland(make(10 + k * 6, 'hub', `i:${k}`), () => 2, null);
       const b = islandBody(cities, 0, 0);
       Object.assign(b, findHome(b, bodies));
       bodies.push(b);
