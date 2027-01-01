@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { STUDY_TITLE, partAtStop, plainStop, setStopPoint, setStudying, shelfRows, withParts, type ShelfRow, type ZettelMeta } from '@zettelkasten/core';
 import { useRefsStore } from '../../store/useRefsStore';
 import { useZettelStore } from '../../store/useZettelStore';
@@ -35,12 +35,18 @@ async function editBody(id: string, change: (body: string) => string | null): Pr
   }
 }
 
-/** Tela de referências: o que está em estudo, a estante e o que nasceu de cada uma (spec reference-shelf). */
-export function ReferencesScreen() {
+/** Tela de referências: o que está em estudo, a estante e o que nasceu de cada uma (spec reference-shelf). `leaving`: já fechada, sumindo em fade. */
+export function ReferencesScreen({ leaving }: { leaving: boolean }) {
   const data = useShelf();
   const { isMobile } = useLevelsEnv();
-  const { sel, detail, select, close, closeDetail } = useRefsStore();
+  const { sel, detail: detailNow, select, close, closeDetail } = useRefsStore();
   const { refs, shelf, studying } = data;
+  // Fechar zera `detail`: enquanto some, a tela continua como estava.
+  const detailRef = useRef(detailNow);
+  useEffect(() => {
+    if (!leaving) detailRef.current = detailNow;
+  }, [leaving, detailNow]);
+  const detail = leaving ? detailRef.current : detailNow;
 
   const current = useMemo(() => {
     if (sel && refs.has(sel)) return sel;
@@ -49,6 +55,7 @@ export function ReferencesScreen() {
 
   // Esc fecha (fora de campo de texto; modal aberto trata o próprio Esc antes).
   useEffect(() => {
+    if (leaving) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       if (e.target instanceof HTMLInputElement || document.querySelector('.zk-modal, .zk-menu')) return;
@@ -57,7 +64,7 @@ export function ReferencesScreen() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [close]);
+  }, [close, leaving]);
 
   const pick = (id: string) => select(id, isMobile);
   const list = !isMobile || !detail || !current;
@@ -96,7 +103,7 @@ export function ReferencesScreen() {
   }
 
   return (
-    <div className={`zk-desk zk-refs absolute inset-0 z-[8] flex ${isMobile ? 'p-2' : 'px-6 pb-6 pt-5'}`}>
+    <div inert={leaving} data-leaving={leaving || undefined} className={`zk-desk zk-refs absolute inset-0 z-[8] flex ${isMobile ? 'p-2' : 'px-6 pb-6 pt-5'}`}>
       <Win accent={DEFAULT_ACCENT} label="Referências" as="section" className="min-h-0 min-w-0 flex-1">
         <TitleBar onClose={close} closeLabel="Fechar referências">
           REFERENCIAS.EXE

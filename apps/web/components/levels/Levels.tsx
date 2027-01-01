@@ -32,12 +32,11 @@ import { useLevelsSync } from './useLevelsSync';
 import { useLevelActions, deleteFromLevels } from './actions';
 import { captureNote, createNote } from './newNote';
 import { getSavedTwoColumns } from '../../lib/twoColumns';
-import { useReadingScale, zkFont } from '../../lib/readingFontSize';
+import { useReadingScale } from '../../lib/readingFontSize';
 
 /**
  * Contêineres com `overflow-clip` não rolam nem por código, mas se algum navegador
- * ainda os rolar (scrollIntoView ao focar o editor), devolve a posição a 0: a
- * navegação entre níveis é só `translateY`, então o scroll deles é sempre 0.
+ * ainda os rolar (scrollIntoView ao focar o editor), devolve a posição a 0.
  */
 const keepUnscrolled = (e: React.UIEvent<HTMLElement>) => {
   const t = e.currentTarget;
@@ -50,9 +49,27 @@ import { useAgentActivityStore } from '../../store/useAgentActivityStore';
 
 const LEVEL_KEYS: Record<string, Level> = { Digit1: 'focus', Digit2: 'memory', Digit3: 'map' };
 
-const TRACK_TRANSITION ='transform .8s cubic-bezier(.7,0,.2,1)';
+/** Duração do fade entre páginas; a mesma de `.zk-page` (`zkos.css`). */
+const FADE_MS = 200;
 
-/** Fluxo Foco → Mesa → Mapa (spec level-navigation). Desktop: duas telas empilhadas; celular: três. */
+/** O valor de antes até o fade acabar; depois, o atual. */
+function useUntilFaded<T>(value: T): T {
+  const [late, setLate] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setLate(value), FADE_MS);
+    return () => clearTimeout(t);
+  }, [value]);
+  return late;
+}
+
+/** Tela de referências: ao fechar, fica montada até sumir. */
+function RefsLayer() {
+  const open = useRefsStore((s) => s.open);
+  const late = useUntilFaded(open);
+  return open || late ? <ReferencesScreen leaving={!open} /> : null;
+}
+
+/** Fluxo Foco → Mesa → Mapa (spec level-navigation). Desktop: duas páginas sobrepostas; celular: três. */
 export function Levels() {
   return (
     <ThemeVariantContext.Provider value="zkos">
@@ -307,21 +324,19 @@ function LevelsInner() {
   );
 }
 
-/** Desktop: tela 1 = Foco; tela 2 = Mapa acima, Mesa abaixo. Transição vertical. */
+/** Desktop: página 1 = Foco; página 2 = Mapa acima, Mesa abaixo. */
 function DesktopLevels() {
   const level = useLevelsStore((s) => s.level);
-  const focusId = useLevelsStore((s) => s.focusId);
-  const consulted = useLevelsStore((s) => s.consulted);
-  const maximized = level === 'map';
+  const lateLevel = useUntilFaded(level);
+  // Do Mapa ao Foco, o arranjo do Mapa fica até a página sumir.
+  const maximized = level === 'map' || (level === 'focus' && lateLevel === 'map');
   const actions = useLevelActions();
-  const zettels = useZettelStore((s) => s.zettels);
-  const focusTitle = useMemo(() => zettels.find((z) => z.id === focusId)?.title.trim() || 'Sem título', [zettels, focusId]);
   const second = level !== 'focus';
   const refsOpen = useRefsStore((s) => s.open);
 
   // Esc volta do mapa expandido (nível Mapa) à Mesa (fora de campo de texto e sem edição).
   useEffect(() => {
-    if (!maximized) return;
+    if (level !== 'map') return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       const t = e.target as HTMLElement | null;
@@ -331,33 +346,22 @@ function DesktopLevels() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [maximized, actions]);
+  }, [level, actions]);
 
   return (
     <>
     <div
       inert={refsOpen}
-      className="zk-levels-track absolute inset-x-0 top-0"
-      style={{ height: '200%', transform: `translateY(${second ? '-50%' : '0'})`, transition: TRACK_TRANSITION }}
+      className="absolute inset-0"
     >
-      <section aria-label="Foco" aria-hidden={second} className="zk-desk relative h-1/2 overflow-hidden">
-        <div className="absolute inset-x-6 bottom-[68px] top-5">
+      <section aria-label="Foco" aria-hidden={second} data-on={!second || undefined} className="zk-page zk-desk overflow-hidden">
+        <div className="absolute inset-x-6 bottom-5 top-5">
           <FocusScreen />
-        </div>
-        <div className="absolute inset-x-0 bottom-3 flex justify-center">
-          <NeonButton variant="hot" onClick={() => void actions.go('memory')} style={{ fontSize: zkFont(24), minHeight: 50, padding: '0 28px' }}>
-            ▼ ABAIXAR PARA A MESA [{consulted.length}]
-          </NeonButton>
         </div>
       </section>
 
-      <section aria-label="Mesa e Mapa" aria-hidden={!second} className="zk-desk relative h-1/2 overflow-hidden">
-        <div className="absolute inset-x-0 top-3 flex justify-center">
-          <NeonButton variant="hot" onClick={() => void actions.go('focus')} style={{ fontSize: zkFont(21) }}>
-            ▲ SUBIR AO FOCO · {focusTitle.toUpperCase()}
-          </NeonButton>
-        </div>
-        <div className="absolute inset-x-6 bottom-5 top-16 flex gap-5">
+      <section aria-label="Mesa e Mapa" aria-hidden={!second} data-on={second || undefined} className="zk-page zk-desk overflow-hidden">
+        <div data-view={maximized ? 'map' : 'memory'} className="zk-page-view absolute inset-x-6 bottom-5 top-5 flex gap-5">
           <div className={maximized ? 'flex min-w-0 flex-1 flex-col' : 'flex w-[42%] min-w-0 flex-none flex-col gap-4'}>
             <div className="min-h-0 flex-1">
               <MapScreen />
@@ -376,7 +380,7 @@ function DesktopLevels() {
         </div>
       </section>
     </div>
-    {refsOpen && <ReferencesScreen />}
+    <RefsLayer />
     </>
   );
 }
@@ -392,7 +396,6 @@ function MobileLevels(): ReactNode {
   const { isLandscape } = useLevelsEnv();
   const actions = useLevelActions();
   const refsOpen = useRefsStore((s) => s.open);
-  const idx = MOBILE_LEVELS.indexOf(level);
   const labels = { focus: 'FOCO', memory: `MESA [${consulted.length}]`, map: 'MAPA', refs: 'REFS' } as const;
 
   return (
@@ -400,20 +403,19 @@ function MobileLevels(): ReactNode {
       <div className="relative min-h-0 min-w-0 flex-1 overflow-clip" onScroll={keepUnscrolled}>
         <div
           inert={refsOpen}
-          className="zk-levels-track absolute inset-x-0 top-0"
-          style={{ height: '300%', transform: `translateY(-${(idx * 100) / 3}%)`, transition: TRACK_TRANSITION }}
+          className="absolute inset-0"
         >
-          <section aria-label="Foco" aria-hidden={level !== 'focus'} className="zk-desk h-1/3 overflow-clip p-2" onScroll={keepUnscrolled}>
+          <section aria-label="Foco" aria-hidden={level !== 'focus'} data-on={level === 'focus' || undefined} className="zk-page zk-desk overflow-clip p-2" onScroll={keepUnscrolled}>
             <FocusScreen />
           </section>
-          <section aria-label="Mesa" aria-hidden={level !== 'memory'} className="zk-desk h-1/3 overflow-clip p-2" onScroll={keepUnscrolled}>
+          <section aria-label="Mesa" aria-hidden={level !== 'memory'} data-on={level === 'memory' || undefined} className="zk-page zk-desk overflow-clip p-2" onScroll={keepUnscrolled}>
             <MemoryScreen />
           </section>
-          <section aria-label="Mapa" aria-hidden={level !== 'map'} className="zk-desk h-1/3 overflow-clip p-2" onScroll={keepUnscrolled}>
+          <section aria-label="Mapa" aria-hidden={level !== 'map'} data-on={level === 'map' || undefined} className="zk-page zk-desk overflow-clip p-2" onScroll={keepUnscrolled}>
             <MapScreen />
           </section>
         </div>
-        {refsOpen && <ReferencesScreen />}
+        <RefsLayer />
       </div>
       {/* Em edição a barra de formatação do editor ocupa o rodapé. */}
       {editing === null && (

@@ -1279,6 +1279,48 @@
     border-color 150ms ease;
 }
 
+/* Páginas sobrepostas (spec level-navigation): a nova aparece por cima e a antiga fica
+   opaca por baixo até o fim. 200ms = FADE_MS em Levels.tsx. Sem `transform`: mudaria a
+   âncora das barras `fixed` do editor. */
+.zk-page {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0s 200ms,
+    visibility 0s 200ms;
+}
+.zk-page[data-on] {
+  z-index: 1;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 200ms ease;
+}
+/* Mesa ↔ Mapa no desktop: mesma página, outro arranjo. Dois nomes para a animação recomeçar. */
+.zk-page-view[data-view='memory'] {
+  animation: zk-fade-memory 200ms ease;
+}
+.zk-page-view[data-view='map'] {
+  animation: zk-fade-map 200ms ease;
+}
+@keyframes zk-fade-memory {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes zk-fade-map {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes zk-fade-refs {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Movimento reduzido: nada pisca nem desliza. */
 @media (prefers-reduced-motion: reduce) {
   .zk-win,
@@ -1290,8 +1332,13 @@
   .zk-win-enter {
     animation: none;
   }
-  .zk-levels-track {
-    transition: none !important;
+  .zk-page,
+  .zk-page[data-on] {
+    transition: none;
+  }
+  .zk-page-view,
+  .zk-refs {
+    animation: none !important;
   }
 }
 
@@ -1800,6 +1847,12 @@ button.zk-flow-step,
   .zk-flow-snippet-head { min-height: 44px; }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .zk-refs {
+    transition: none !important;
+  }
+}
+
 /* Navegação entre as páginas, na barra do topo (desktop). */
 .zk-tab {
   flex: none;
@@ -1824,8 +1877,13 @@ button.zk-flow-step,
 
 /* Tela de referências (spec reference-shelf). */
 .zk-refs {
+  animation: zk-fade-refs 200ms ease;
+  transition: opacity 200ms ease;
   font-size: calc(19px * var(--zk-read-scale, 1));
   line-height: 1.3;
+}
+.zk-refs[data-leaving] {
+  opacity: 0;
 }
 .zk-refs ul {
   list-style: none;
